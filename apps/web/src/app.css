@@ -1,0 +1,308 @@
+/* RailSahiyog design tokens. Colours from the railway itself: ICF coach blue,
+ * the yellow station nameboard with black lettering, signal red. */
+:root {
+	/* Text and panels: solid enough to read on a bright phone screen outdoors. */
+	--panel: rgb(255 255 255 / 0.95);
+	--surface: #ffffff;
+	--paper: #eef6f9;
+	--panel-edge: rgb(255 255 255 / 0.7);
+	--ink: #0b2239;
+	--ink-2: #3d5569;
+	--line: #cfdde6;
+	--coach: #0b6e99;
+	--coach-deep: #07506f;
+	--coach-wash: #e1f3f9;
+	--board: #ffd23f;
+	--board-edge: #0b2239;
+	--signal: #b3261e;
+	--signal-wash: #fde8e6;
+	--go: #17663a;
+	--go-wash: #e2f4e8;
+	--amber: #7d5200;
+	--amber-wash: #fdf0d2;
+	--focus: #0b2239;
+	--wood-1: #e9cf9f;
+	--wood-2: #d9b77b;
+	--wood-ink: #3b2408;
+
+	/* The sea (noon by default; html[data-sea] switches it). */
+	--waterline: clamp(12rem, 28vh, 16rem);
+	--sky-1: #8fe3f4;
+	--sky-2: #e3fbff;
+	--sun: #fff3c4;
+	--water-1: #3fc2cf;
+	--water-2: #128db1;
+	--water-3: #06456b;
+	--wave-1: #a6ecf2;
+	--wave-2: #6fd6e0;
+	--abyss: #021a2c;
+	--on-sky: #0b2239;
+	--on-sky-soft: rgb(255 255 255 / 0.55);
+	--sand-1: #e6cf9c;
+	--sand-2: #c9a868;
+
+	--font: 'Mukta', system-ui, 'Noto Sans Devanagari', 'Nirmala UI', sans-serif;
+	--step--1: 0.875rem;
+	--step-0: 1rem;
+	--step-1: 1.25rem;
+	--step-2: 1.563rem;
+	--step-3: 1.953rem;
+	--radius-board: 18px;
+	--radius: 16px;
+	--space: 1rem;
+
+	color-scheme: light;
+	font-family: var(--font);
+	font-size: 100%;
+	line-height: 1.45;
+	color: var(--ink);
+	background: var(--water-3);
+	-webkit-text-size-adjust: 100%;
+}
+
+html[data-sea='dawn'] {
+	--sky-1: #f4b2c6;
+	--sky-2: #fde5d6;
+	--sun: #ffd7a3;
+	--water-1: #7cc8da;
+	--water-2: #3a8db6;
+	--water-3: #123f5e;
+	--wave-1: #cfe7ef;
+	--wave-2: #a3d6e4;
+	--on-sky: #2a1430;
+	--on-sky-soft: rgb(255 255 255 / 0.5);
+}
+html[data-sea='dusk'] {
+	--sky-1: #1d2b57;
+	--sky-2: #f0955a;
+	--sun: #ffc07a;
+	--water-1: #4b7ca6;
+	--water-2: #24507b;
+	--water-3: #0a2540;
+	--wave-1: #9a8fae;
+	--wave-2: #6f86a6;
+	--on-sky: #ffffff;
+	--on-sky-soft: rgb(11 34 57 / 0.45);
+}
+html[data-sea='night'] {
+	--sky-1: #020817;
+	--sky-2: #0e2350;
+	--water-1: #15365f;
+	--water-2: #0a2244;
+	--water-3: #031127;
+	--wave-1: #1e4372;
+	--wave-2: #183a66;
+	--abyss: #00040c;
+	--on-sky: #eef4ff;
+	--on-sky-soft: rgb(11 34 57 / 0.5);
+}
+
+/* Hindi needs more room between lines than English. */
+html[lang='hi'] body {
+	line-height: 1.65;
+}
+
+/* Tab in the background: every animation holds still. */
+html[data-hidden='true'] *,
+html[data-hidden='true'] *::before,
+html[data-hidden='true'] *::after {
+	animation-play-state: paused !important;
+}
+
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+}
+
+body {
+	margin: 0;
+	min-height: 100dvh;
+	display: flex;
+	flex-direction: column;
+}
+
+body > div {
+	display: flex !important;
+	flex-direction: column;
+	flex: 1;
+}
+
+h1,
+h2,
+h3,
+p {
+	margin: 0;
+}
+
+button,
+input,
+select {
+	font: inherit;
+	color: inherit;
+}
+
+a {
+	color: var(--coach);
+	text-underline-offset: 0.15em;
+}
+
+:focus-visible {
+	outline: 3px solid var(--focus);
+	outline-offset: 2px;
+}
+
+.visually-hidden {
+	position: absolute !important;
+	width: 1px;
+	height: 1px;
+	margin: -1px;
+	padding: 0;
+	overflow: hidden;
+	clip: rect(0 0 0 0);
+	white-space: nowrap;
+	border: 0;
+}
+
+.time {
+	font-variant-numeric: tabular-nums;
+	font-feature-settings: 'tnum';
+}
+
+/* Buttons */
+.btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 0.4rem;
+	min-height: 44px;
+	padding: 0.5rem 1.1rem;
+	border: 2px solid var(--coach);
+	border-radius: var(--radius);
+	background: var(--surface);
+	color: var(--coach);
+	font-weight: 700;
+	cursor: pointer;
+	text-decoration: none;
+}
+.btn.primary {
+	background: var(--coach);
+	color: #fff;
+}
+.btn.primary:hover {
+	background: var(--coach-deep);
+	border-color: var(--coach-deep);
+}
+.btn:disabled {
+	opacity: 0.6;
+	cursor: progress;
+}
+
+/* Badges: words first, colour second. */
+.badge {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.3rem;
+	padding: 0 0.5rem;
+	border-radius: 4px;
+	font-size: var(--step--1);
+	font-weight: 600;
+	line-height: 1.6;
+	white-space: nowrap;
+}
+.badge.tight {
+	background: var(--signal-wash);
+	color: var(--signal);
+}
+.badge.cross {
+	background: var(--amber-wash);
+	color: var(--amber);
+}
+.badge.plain {
+	background: var(--coach-wash);
+	color: var(--coach-deep);
+}
+.badge.calm {
+	background: var(--go-wash);
+	color: var(--go);
+}
+.badge.choppy {
+	background: var(--amber-wash);
+	color: var(--amber);
+}
+.badge svg {
+	margin: -4px 0 -4px -0.15rem;
+}
+
+.notice {
+	padding: 0.7rem 0.9rem;
+	border-radius: var(--radius);
+	border-left: 4px solid var(--amber);
+	background: var(--amber-wash);
+	color: var(--ink);
+}
+
+/* Glass panel floating on the water; text always on near-solid white. */
+.panel {
+	background: var(--panel);
+	border: 1px solid var(--panel-edge);
+	border-radius: var(--radius);
+	box-shadow:
+		0 1px 0 rgb(255 255 255 / 0.9) inset,
+		0 12px 30px -12px rgb(2 26 44 / 0.45);
+}
+html[data-motion='full'] .panel {
+	backdrop-filter: blur(8px) saturate(1.3);
+}
+
+/* Driftwood: a washed-up plank for notes such as "sample data". */
+.driftwood {
+	position: relative;
+	padding: 0.75rem 1.1rem 0.8rem 1.6rem;
+	color: var(--wood-ink);
+	border-radius: 22px 8px 26px 10px / 10px 22px 8px 24px;
+	background:
+		radial-gradient(circle at 0.65rem 50%, #6b4a1f 0 3px, transparent 4px),
+		radial-gradient(circle at calc(100% - 0.65rem) 50%, #6b4a1f 0 3px, transparent 4px),
+		repeating-linear-gradient(
+			178deg,
+			rgb(120 80 30 / 0.13) 0 2px,
+			transparent 2px 9px,
+			rgb(120 80 30 / 0.08) 9px 10px,
+			transparent 10px 17px
+		),
+		linear-gradient(180deg, var(--wood-1), var(--wood-2));
+	box-shadow:
+		0 2px 0 rgb(255 255 255 / 0.4) inset,
+		0 10px 20px -10px rgb(2 26 44 / 0.6);
+	transform: rotate(-0.6deg);
+	font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	*,
+	*::before,
+	*::after {
+		animation-duration: 0.01ms !important;
+		transition-duration: 0.01ms !important;
+	}
+}
+
+/* Ripple rings (src/lib/actions.ts). */
+.ripple-ring {
+	position: absolute;
+	width: 12px;
+	height: 12px;
+	margin: -6px 0 0 -6px;
+	border-radius: 50%;
+	border: 2px solid rgb(11 110 153 / 0.55);
+	pointer-events: none;
+	animation: ripple-out 0.7s ease-out forwards;
+}
+@keyframes ripple-out {
+	to {
+		scale: 22;
+		opacity: 0;
+		border-width: 0.3px;
+	}
+}

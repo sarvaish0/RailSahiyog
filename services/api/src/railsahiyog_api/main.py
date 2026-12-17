@@ -8,8 +8,9 @@ from contextlib import asynccontextmanager
 from datetime import date, time
 from typing import Annotated, Any, Literal
 
-from fastapi import Depends, FastAPI, HTTPException, Query, Request
+from fastapi import Depends, FastAPI, HTTPException, Query, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.sse import EventSourceResponse, ServerSentEvent
 
 from railsahiyog_api import __version__, models
@@ -103,6 +104,8 @@ def create_app(
         allow_methods=["GET"],
         allow_headers=["*"],
     )
+    # The station list is ~300 KB of JSON; Starlette never compresses SSE.
+    app.add_middleware(GZipMiddleware, minimum_size=1024)
 
     def get_search(request: Request) -> JourneySearch:
         loaded: JourneySearch | None = request.app.state.search
@@ -139,6 +142,9 @@ def create_app(
             int | None, Query(ge=0, le=24 * 60, description="Longest wait at a change")
         ] = None,
         sort: models.SortOrder = "best",
+        reserved_only: Annotated[
+            bool, Query(description="Leave out unreserved trains (R1-Q5)")
+        ] = False,
         limit: Annotated[int, Query(ge=1, le=50)] = 10,
         offset: Annotated[int, Query(ge=0)] = 0,
         seat_class: Annotated[
@@ -160,6 +166,7 @@ def create_app(
                 settings.default_max_wait_minutes if max_wait_minutes is None else max_wait_minutes
             ),
             sort=sort,
+            reserved_only=reserved_only,
             limit=limit,
             offset=offset,
         )
@@ -183,6 +190,21 @@ def create_app(
             "timetable_version": loaded.version if loaded else None,
             "seat_provider": service.primary.provider.name if service else None,
         }
+
+    @app.get("/stations", response_model=models.StationList)
+    def stations(
+        request: Request,
+        response: Response,
+        loaded: Annotated[JourneySearch, Depends(get_search)],
+    ) -> models.StationList | Response:
+        """Every station (code, name, coordinates) and city, for the app's
+        station picker and map. Changes only with the timetable build."""
+        etag = f'"{loaded.version}"'
+        headers = {"ETag": etag, "Cache-Control": "public, max-age=3600"}
+        if request.headers.get("if-none-match") == etag:
+            return Response(status_code=304, headers=headers)
+        response.headers.update(headers)
+        return loaded.station_list
 
     @app.get("/search", response_model=models.SearchResponse)
     async def search_journeys(

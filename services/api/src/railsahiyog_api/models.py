@@ -97,7 +97,26 @@ class SearchResponse(BaseModel):
     max_changes: int
     max_wait_minutes: int
     sort: SortOrder
+    reserved_only: bool = False
     total: int = Field(description="Journey cards found; page with offset and limit")
     offset: int
     journeys: list[Journey]
     seats: SeatsInfo | None = None
+
+
+class CityEntry(BaseModel):
+    name: str
+    aliases: list[str]
+    stations: list[str] = Field(description="Station codes")
+
+
+class StationList(BaseModel):
+    """Every station and city the search knows, for the app's offline station
+    picker (DECISIONS.md R3-Q1, R3-Q7)."""
+
+    timetable_version: str
+    attribution: str
+    stations: list[tuple[str, str, float, float, int]] = Field(
+        description="[code, name, latitude, longitude, trains calling there]"
+    )
+    cities: list[CityEntry]
