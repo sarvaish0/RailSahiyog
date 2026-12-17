@@ -29,7 +29,8 @@ cd apps/web && npm ci && npm run dev
 cd services/api && python -m venv .venv && . .venv/bin/activate
 pip install ../../crates/search-py && pip install -e ".[dev]"
 python -m railsahiyog_api.timetable.build --gtfs ../../data/raw/<feed>.zip
-uvicorn railsahiyog_api.main:app --reload    # then try /search?from=Mumbai&to=Delhi&date=2027-01-15
+uvicorn railsahiyog_api.main:app --reload    # then try /search?from=Mumbai&to=Delhi&date=2027-01-15&max_changes=2
+# Seat checks use sample (mock) data until a provider key is set: services/api/README.md
 
 # Search core
 cargo test

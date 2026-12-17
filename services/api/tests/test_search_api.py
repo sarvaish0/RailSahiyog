@@ -73,9 +73,11 @@ def test_date_outside_timetable_is_422(client: TestClient) -> None:
     assert "2027-01-01 to 2027-12-31" in r.json()["detail"]
 
 
-def test_more_changes_than_stage_1_allows_is_422(client: TestClient) -> None:
-    r = client.get("/search", params={"from": "A", "to": "B", "date": TUESDAY, "max_changes": 2})
+def test_more_than_four_changes_is_422(client: TestClient) -> None:
+    r = client.get("/search", params={"from": "A", "to": "B", "date": TUESDAY, "max_changes": 5})
     assert r.status_code == 422
+    r = client.get("/search", params={"from": "A", "to": "B", "date": TUESDAY, "max_changes": 4})
+    assert r.status_code == 200
 
 
 def test_wait_limits(client: TestClient) -> None:

@@ -1,0 +1,70 @@
+{
+  "id": "cdgr-sndd-three-changes-zero-minute-change",
+  "description": "Chandrakona Road to Sindhudurg needs three changes. One journey changes at Howrah with 0 minutes to spare (18012 arrives 05:35, 12262 leaves 05:35): a 0-minute minimum wait is allowed (R1-Q9) and the change is flagged tight. Another arrives after midnight of the second night (22113, 01:34).",
+  "tags": [
+    "multi-change",
+    "multi-day",
+    "midnight",
+    "tight",
+    "max-wait"
+  ],
+  "timetable_version": "2026-08-30-02-22-43",
+  "query": {
+    "from": "CDGR",
+    "to": "SNDD",
+    "date": "2027-01-15",
+    "max_changes": 3,
+    "max_wait_minutes": 360
+  },
+  "expect": {
+    "must_include": [
+      [
+        {
+          "train": "18012",
+          "board": "CDGR",
+          "alight": "HWH"
+        },
+        {
+          "train": "12262",
+          "board": "HWH",
+          "alight": "BSL"
+        },
+        {
+          "train": "12834",
+          "board": "BSL",
+          "alight": "BRC"
+        },
+        {
+          "train": "22634",
+          "board": "BRC",
+          "alight": "SNDD"
+        }
+      ],
+      [
+        {
+          "train": "18011",
+          "board": "CDGR",
+          "alight": "PRR"
+        },
+        {
+          "train": "12801",
+          "board": "PRR",
+          "alight": "DDU"
+        },
+        {
+          "train": "15660",
+          "board": "DDU",
+          "alight": "TNA"
+        },
+        {
+          "train": "22113",
+          "board": "TNA",
+          "alight": "SNDD"
+        }
+      ]
+    ],
+    "must_exclude": []
+  },
+  "checked_by": "Claude, 17 Dec 2026: search engine and the brute-force multi-change oracle (tests/golden/oracle.py, MultiOracle) agree on this query",
+  "source": "GTFS feed mdb-2867, feed_version 2026-08-30-02-22-43 (stop_times.txt, calendar.txt). Not yet checked against an official Indian Railways timetable page."
+}

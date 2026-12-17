@@ -6,6 +6,8 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 SortOrder = Literal["best", "fastest", "fewest_changes", "shortest_wait"]
+Booking = Literal["open", "not_open_yet", "departed", "unreserved"]
+SeatCheck = Literal["auto", "button", "none"]
 
 
 class StationRef(BaseModel):
@@ -30,6 +32,14 @@ class Leg(BaseModel):
     departure: datetime
     arrival: datetime
     duration_minutes: int
+    seat_key: str = Field(
+        description="Leg id for seat checks: train-board-alight-YYYYMMDD (boarding date)"
+    )
+    booking: Booking = Field(
+        default="open",
+        description="open, not_open_yet (beyond the 60-day window), departed, or unreserved",
+    )
+    booking_opens_on: date | None = None
 
 
 class Change(BaseModel):
@@ -60,6 +70,20 @@ class Journey(BaseModel):
     tight_connections: int
     legs: list[Leg]
     change_points: list[ChangePoint]
+    seat_check: SeatCheck = Field(
+        default="button",
+        description=(
+            "auto: seats are checked and streamed without asking (top 3 cards); "
+            "button: show Check seats; none: no leg can be checked now"
+        ),
+    )
+
+
+class SeatsInfo(BaseModel):
+    provider: str = Field(description="mock means sample data, not real availability")
+    sample_data: bool
+    preferred_class: str
+    auto_checks: bool = Field(description="False when the daily budget runs low (R3-Q3)")
 
 
 class SearchResponse(BaseModel):
@@ -76,3 +100,4 @@ class SearchResponse(BaseModel):
     total: int = Field(description="Journey cards found; page with offset and limit")
     offset: int
     journeys: list[Journey]
+    seats: SeatsInfo | None = None

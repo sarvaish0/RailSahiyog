@@ -22,6 +22,8 @@ ALLOWED_TAGS = {
     "one-change",
     "city",
     "filtered",
+    "multi-change",
+    "tight",
 }
 TEMPLATE = CASES_DIR / "_example.json"
 
@@ -41,6 +43,7 @@ def check_case(case: dict[str, Any]) -> None:
         assert key in query, f"query missing {key!r}"
     assert 0 <= query.get("max_changes", 1) <= 4
     assert 0 <= query.get("max_wait_minutes", 360) <= 24 * 60
+    assert isinstance(case["expect"].get("empty", False), bool)
     for group in ("must_include", "must_exclude"):
         for journey in case["expect"].get(group, []):
             assert journey, f"empty journey in {group}"
@@ -112,3 +115,5 @@ def test_case_against_engine(path: Path, engine: Any, timetable_build: dict[str,
         assert as_journey(legs) in offered, f"missing {as_journey(legs)}; got {sorted(offered)}"
     for legs in case["expect"].get("must_exclude", []):
         assert as_journey(legs) not in offered, f"should not offer {as_journey(legs)}"
+    if case["expect"].get("empty"):
+        assert not offered, f"expected no journeys; got {sorted(offered)}"

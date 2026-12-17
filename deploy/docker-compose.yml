@@ -1,5 +1,5 @@
 # Production stack on the Lightsail server (DECISIONS.md R3-Q6): API (with the
-# Rust search core inside it from stage 1) and Redis. The PWA is static and
+# Rust search core inside it from stage 1) and Redis (seat cache and budget). The PWA is static and
 # served from a CDN, not from here.
 services:
   api:
@@ -10,6 +10,8 @@ services:
     env_file: .env
     environment:
       RAILSAHIYOG_REDIS_URL: redis://redis:6379/0
+      # Seat cache and daily request budget, shared by every API worker.
+      RAILSAHIYOG_SEAT_STORE: redis
     volumes:
       # Timetable build, made on the server (see deploy/README.md).
       - ../data/raw:/app/data/raw:ro

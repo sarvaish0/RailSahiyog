@@ -221,6 +221,8 @@ struct Engine<'a> {
     entries: Vec<Entry>,
     /// (entry, stop position where it reaches a target).
     arrivals: Vec<(u32, u16)>,
+    /// Shortest journey found so far, in minutes (target pruning, 9.3).
+    fastest: i32,
 }
 
 impl<'a> Engine<'a> {
@@ -247,7 +249,20 @@ impl<'a> Engine<'a> {
             reached: vec![HashMap::new(); rounds],
             entries: Vec::new(),
             arrivals: Vec::new(),
+            fastest: i32::MAX,
         }
+    }
+
+    /// Longest journey still worth exploring. [`finish`] drops every journey
+    /// longer than `duration_factor` times the fastest one, and the fastest
+    /// can only get shorter, so branches past this cap can never be shown.
+    fn duration_cap(&self) -> i32 {
+        let hard = self.options.max_duration_minutes;
+        if self.fastest == i32::MAX {
+            return hard;
+        }
+        let soft = (f64::from(self.fastest) * self.options.duration_factor).ceil();
+        if soft >= f64::from(hard) { hard } else { soft as i32 }
     }
 
     fn run(&mut self) {
@@ -335,12 +350,14 @@ impl<'a> Engine<'a> {
             for pos in entry.board + 1..=entry.end {
                 let stop = stops[pos as usize];
                 let arrival = base + stop.arrival;
-                if arrival - entry.seed_departure > self.options.max_duration_minutes {
+                let cap = self.duration_cap();
+                if arrival - entry.seed_departure > cap {
                     break;
                 }
                 let station = stop.station;
                 if self.is_target[station as usize] {
                     self.arrivals.push((id, pos));
+                    self.fastest = self.fastest.min(arrival - entry.seed_departure);
                     break; // Riding on only arrives later.
                 }
                 if !can_change || self.is_source[station as usize] || !self.in_ellipse(station) {
@@ -363,7 +380,7 @@ impl<'a> Engine<'a> {
                         board_at,
                         self.query.date,
                         arrival + transfer,
-                        arrival + max_wait,
+                        (arrival + max_wait).min(entry.seed_departure + cap),
                         |train, stop, day, _| onward.push((train, stop, day)),
                     );
                     for &(train, stop, day) in &onward {

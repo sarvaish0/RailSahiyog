@@ -1,0 +1,41 @@
+{
+  "id": "mahe-mkb-two-changes-only",
+  "description": "Mahe to Mankatha on Friday 15 Jan: no direct or one-change journey exists, but two changes work: 12602 to Chennai Central, 12842 to Howrah, then 13031 after a 25-minute change (flagged tight). Runs over three nights.",
+  "tags": [
+    "multi-change",
+    "multi-day",
+    "tight"
+  ],
+  "timetable_version": "2026-08-30-02-22-43",
+  "query": {
+    "from": "MAHE",
+    "to": "MKB",
+    "date": "2027-01-15",
+    "max_changes": 2,
+    "max_wait_minutes": 360
+  },
+  "expect": {
+    "must_include": [
+      [
+        {
+          "train": "12602",
+          "board": "MAHE",
+          "alight": "MAS"
+        },
+        {
+          "train": "12842",
+          "board": "MAS",
+          "alight": "HWH"
+        },
+        {
+          "train": "13031",
+          "board": "HWH",
+          "alight": "MKB"
+        }
+      ]
+    ],
+    "must_exclude": []
+  },
+  "checked_by": "Claude, 17 Dec 2026: search engine and the brute-force multi-change oracle (tests/golden/oracle.py, MultiOracle) agree on this query",
+  "source": "GTFS feed mdb-2867, feed_version 2026-08-30-02-22-43 (stop_times.txt, calendar.txt). Not yet checked against an official Indian Railways timetable page."
+}

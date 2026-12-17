@@ -1,0 +1,23 @@
+{
+  "id": "mahe-mkb-nothing-with-one-change",
+  "description": "The same trip as mahe-mkb-two-changes-only with the default of one change: nothing is offered, because every journey needs two.",
+  "tags": [
+    "one-change",
+    "filtered"
+  ],
+  "timetable_version": "2026-08-30-02-22-43",
+  "query": {
+    "from": "MAHE",
+    "to": "MKB",
+    "date": "2027-01-15",
+    "max_changes": 1,
+    "max_wait_minutes": 360
+  },
+  "expect": {
+    "must_include": [],
+    "must_exclude": [],
+    "empty": true
+  },
+  "checked_by": "Claude, 17 Dec 2026: search engine and the brute-force multi-change oracle (tests/golden/oracle.py, MultiOracle) agree on this query",
+  "source": "GTFS feed mdb-2867, feed_version 2026-08-30-02-22-43 (stop_times.txt, calendar.txt). Not yet checked against an official Indian Railways timetable page."
+}
