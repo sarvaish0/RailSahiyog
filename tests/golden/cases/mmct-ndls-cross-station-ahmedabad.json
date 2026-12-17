@@ -1,0 +1,35 @@
+{
+  "id": "mmct-ndls-cross-station-ahmedabad",
+  "description": "Mumbai Central to New Delhi changing stations in Ahmedabad: 22953 to Ahmedabad Jn (14:30), then 12957 Rajdhani from Sabarmati BG (19:20). Uses the 90 min default transfer time, as no checked time exists yet (R4-Q3).",
+  "tags": [
+    "cross-station",
+    "one-change"
+  ],
+  "timetable_version": "2026-08-30-02-22-43",
+  "query": {
+    "from": "MMCT",
+    "to": "NDLS",
+    "date": "2027-01-15",
+    "max_changes": 1,
+    "max_wait_minutes": 360
+  },
+  "expect": {
+    "must_include": [
+      [
+        {
+          "train": "22953",
+          "board": "MMCT",
+          "alight": "ADI"
+        },
+        {
+          "train": "12957",
+          "board": "SBIB",
+          "alight": "NDLS"
+        }
+      ]
+    ],
+    "must_exclude": []
+  },
+  "checked_by": "Claude, 17 Dec 2026: search engine and the brute-force oracle (tests/golden/oracle.py) agree on this query",
+  "source": "GTFS feed mdb-2867, feed_version 2026-08-30-02-22-43 (stop_times.txt, calendar.txt). Not yet checked against an official Indian Railways timetable page."
+}

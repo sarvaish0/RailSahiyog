@@ -1,0 +1,2 @@
+feed_publisher_name,feed_publisher_url,feed_lang,feed_start_date,feed_end_date,feed_version
+Test Publisher,https://example.org,en,20270101,20271231,test-feed-1

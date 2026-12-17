@@ -1,0 +1,29 @@
+{
+  "id": "ndls-rkmp-shatabdi-direct",
+  "description": "New Delhi to Rani Kamlapati: the 12002 Shatabdi (06:00 to 14:40, daily) is offered.",
+  "tags": [
+    "direct"
+  ],
+  "timetable_version": "2026-08-30-02-22-43",
+  "query": {
+    "from": "NDLS",
+    "to": "RKMP",
+    "date": "2027-01-15",
+    "max_changes": 1,
+    "max_wait_minutes": 360
+  },
+  "expect": {
+    "must_include": [
+      [
+        {
+          "train": "12002",
+          "board": "NDLS",
+          "alight": "RKMP"
+        }
+      ]
+    ],
+    "must_exclude": []
+  },
+  "checked_by": "Claude, 17 Dec 2026: search engine and the brute-force oracle (tests/golden/oracle.py) agree on this query",
+  "source": "GTFS feed mdb-2867, feed_version 2026-08-30-02-22-43 (stop_times.txt, calendar.txt). Not yet checked against an official Indian Railways timetable page."
+}

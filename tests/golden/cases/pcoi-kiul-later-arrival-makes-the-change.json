@@ -1,0 +1,48 @@
+{
+  "id": "pcoi-kiul-later-arrival-makes-the-change",
+  "description": "The max-wait trap (RESEARCH.md 9.1) on real trains. 19045 reaches Varanasi at 10:40, 19489 at 12:20; 13006 leaves Varanasi at 17:00. With a 6 h cap only the later arrival can make the change, so earliest-arrival pruning would miss this journey.",
+  "tags": [
+    "max-wait",
+    "one-change"
+  ],
+  "timetable_version": "2026-08-30-02-22-43",
+  "query": {
+    "from": "PCOI",
+    "to": "KIUL",
+    "date": "2027-01-15",
+    "max_changes": 1,
+    "max_wait_minutes": 360
+  },
+  "expect": {
+    "must_include": [
+      [
+        {
+          "train": "19489",
+          "board": "PCOI",
+          "alight": "BSB"
+        },
+        {
+          "train": "13006",
+          "board": "BSB",
+          "alight": "KIUL"
+        }
+      ]
+    ],
+    "must_exclude": [
+      [
+        {
+          "train": "19045",
+          "board": "PCOI",
+          "alight": "BSB"
+        },
+        {
+          "train": "13006",
+          "board": "BSB",
+          "alight": "KIUL"
+        }
+      ]
+    ]
+  },
+  "checked_by": "Claude, 17 Dec 2026: search engine and the brute-force oracle (tests/golden/oracle.py) agree on this query",
+  "source": "GTFS feed mdb-2867, feed_version 2026-08-30-02-22-43 (stop_times.txt, calendar.txt). Not yet checked against an official Indian Railways timetable page."
+}

@@ -3,11 +3,17 @@
 # served from a CDN, not from here.
 services:
   api:
-    build: ../services/api
+    build:
+      context: ..
+      dockerfile: services/api/Dockerfile
     restart: unless-stopped
     env_file: .env
     environment:
       RAILSAHIYOG_REDIS_URL: redis://redis:6379/0
+    volumes:
+      # Timetable build, made on the server (see deploy/README.md).
+      - ../data/raw:/app/data/raw:ro
+      - ../data/build:/app/data/build
     ports:
       - "127.0.0.1:8000:8000"
     depends_on:

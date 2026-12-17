@@ -1,0 +1,13 @@
+city,aliases,stations,source
+Delhi,New Delhi|Dilli,NDLS|DLI|NZM|DEE|ANVT|DSA|DEC,Station codes and names checked against GTFS feed 2026-08-30-02-22-43 stops.txt
+Mumbai,Bombay,CSMT|MMCT|BDTS|LTT|DR|DDR|BVI|ADH,Station codes and names checked against GTFS feed 2026-08-30-02-22-43 stops.txt
+Kolkata,Calcutta|Howrah,HWH|SDAH|KOAA|SHM|SRC,Station codes and names checked against GTFS feed 2026-08-30-02-22-43 stops.txt
+Chennai,Madras,MAS|MS|MSB|TBM|PER,Station codes and names checked against GTFS feed 2026-08-30-02-22-43 stops.txt
+Bengaluru,Bangalore,SBC|YPR|SMVB|BNC|KJM|BAND|BNCE,Station codes and names checked against GTFS feed 2026-08-30-02-22-43 stops.txt
+Hyderabad,Secunderabad,SC|HYB|KCG|LPI|CHZ,Station codes and names checked against GTFS feed 2026-08-30-02-22-43 stops.txt
+Pune,Poona,PUNE|HDP|KK|SVJR,Station codes and names checked against GTFS feed 2026-08-30-02-22-43 stops.txt
+Ahmedabad,Amdavad,ADI|SBIB|SBT|ASV|MAN,Station codes and names checked against GTFS feed 2026-08-30-02-22-43 stops.txt
+Lucknow,,LKO|LJN|ASH|GTNR|AMG|BNZ,Station codes and names checked against GTFS feed 2026-08-30-02-22-43 stops.txt
+Patna,,PNBE|PPTA|RJPB|DNR|PNC,Station codes and names checked against GTFS feed 2026-08-30-02-22-43 stops.txt
+Kanpur,Cawnpore,CNB|CPA|GOY,Station codes and names checked against GTFS feed 2026-08-30-02-22-43 stops.txt
+Prayagraj,Allahabad,PRYJ|PCOI|SFG|PRRB|PYGS|PFM,Station codes and names checked against GTFS feed 2026-08-30-02-22-43 stops.txt

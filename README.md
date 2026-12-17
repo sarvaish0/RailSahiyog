@@ -10,7 +10,8 @@ The research behind it is in [RESEARCH.md](RESEARCH.md) and every agreed design 
 |---|---|
 | `apps/web` | Mobile-first SvelteKit PWA (static build, served from a CDN) |
 | `services/api` | Python FastAPI service: search API, seat-check orchestration, timetable ingest |
-| `crates/search-core` | Rust trip-based search core, exposed to the API through PyO3 |
+| `crates/search-core` | Rust trip-based search core |
+| `crates/search-py` | The search core as a Python module (PyO3, built with maturin) |
 | `tests/golden` | Golden route set: real routes with hand-checked answers, run on every PR |
 | `data` | Notes and small hand-made tables; raw timetable data is never committed |
 | `deploy` | Docker Compose stack and notes for the Lightsail server in Mumbai |
@@ -24,13 +25,16 @@ Tools: Node 26, Python 3.14, Rust stable, Docker (for the deploy stack).
 # Web app
 cd apps/web && npm ci && npm run dev
 
-# API
-cd services/api && python -m venv .venv && . .venv/bin/activate && pip install -e ".[dev]" && uvicorn railsahiyog_api.main:app --reload
+# API with the search core (needs Rust), then the timetable build (data/README.md)
+cd services/api && python -m venv .venv && . .venv/bin/activate
+pip install ../../crates/search-py && pip install -e ".[dev]"
+python -m railsahiyog_api.timetable.build --gtfs ../../data/raw/<feed>.zip
+uvicorn railsahiyog_api.main:app --reload    # then try /search?from=Mumbai&to=Delhi&date=2027-01-15
 
 # Search core
 cargo test
 
-# Golden routes
+# Golden routes (from the repo root, with the API installed and the timetable built)
 pytest tests/golden
 ```
 
