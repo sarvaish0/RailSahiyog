@@ -9,7 +9,7 @@ There are two kinds of test here:
 
 Both need the timetable build (`data/README.md`) and the API installed. Without the build they skip; with `RAILSAHIYOG_REQUIRE_TIMETABLE=1` (set in CI) they fail instead. A case whose `timetable_version` differs from the build's feed version fails, so answers get re-checked when the feed changes.
 
-**Status of the cases:** each was checked against the pinned GTFS feed by the engine and the brute-force oracle together. None has yet been checked against an official Indian Railways timetable page; `checked_by` and `source` say so. A person should do that before launch.
+**Status of the cases:** each was checked against the pinned GTFS feed by the engine and the brute-force oracle together. On 18 Dec 2026 every train in the set was also checked against the official NTES Train Schedule pages: numbers, stations and running days all match, five trains have changed times since the feed, and one journey (`mao-ghy-four-changes`, via 12134) no longer holds on today's timetable. See `docs/launch/golden-routes-official-check.md`. The cases stay pinned to the feed, so expect that case to fail when the feed is refreshed.
 
 Case format (see `cases/_example.json`, which the runner skips because its name starts with `_`):
 
