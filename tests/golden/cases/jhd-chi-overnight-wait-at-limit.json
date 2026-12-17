@@ -1,0 +1,36 @@
+{
+  "id": "jhd-chi-overnight-wait-at-limit",
+  "description": "Jehanabad to Chiplun: 22350 reaches Patna at 22:10, 12742 leaves at 14:05 the next day, a 955-minute wait. With the wait cap at exactly 955 minutes the journey is offered (waits up to 24 h are allowed).",
+  "tags": [
+    "max-wait",
+    "midnight",
+    "one-change"
+  ],
+  "timetable_version": "2026-08-30-02-22-43",
+  "query": {
+    "from": "JHD",
+    "to": "CHI",
+    "date": "2027-01-15",
+    "max_changes": 1,
+    "max_wait_minutes": 955
+  },
+  "expect": {
+    "must_include": [
+      [
+        {
+          "train": "22350",
+          "board": "JHD",
+          "alight": "PNBE"
+        },
+        {
+          "train": "12742",
+          "board": "PNBE",
+          "alight": "CHI"
+        }
+      ]
+    ],
+    "must_exclude": []
+  },
+  "checked_by": "Claude, 17 Dec 2026: search engine and the brute-force multi-change oracle (tests/golden/oracle.py, MultiOracle) agree on this query",
+  "source": "GTFS feed mdb-2867, feed_version 2026-08-30-02-22-43 (stop_times.txt, calendar.txt). Not yet checked against an official Indian Railways timetable page."
+}

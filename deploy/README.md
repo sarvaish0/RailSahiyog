@@ -20,8 +20,8 @@ Target: one AWS Lightsail instance in Mumbai (ap-south-1), 2 GB RAM / 2 vCPU, ru
 
 1. Create the instance, attach a static IP, open ports 22, 80, 443.
 2. Install Docker and the Compose plugin; clone this repo to `DEPLOY_PATH` with a read-only deploy key.
-3. Copy `deploy/.env.example` to `deploy/.env` and fill it in.
-4. Put a reverse proxy with TLS (for example Caddy) in front of `127.0.0.1:8000`.
+3. Copy `deploy/.env.example` to `deploy/.env` and fill it in, including the seat provider key (`RAILSAHIYOG_INDIANRAILAPI_KEY`). `deploy/.env` is ignored by git; never commit it.
+4. Put a reverse proxy with TLS (for example Caddy) in front of `127.0.0.1:8000`. Seat results stream over Server-Sent Events (`/search/stream`, `/seats/stream`), so the proxy must not buffer `text/event-stream` responses (Caddy does not; for nginx the API already sends `X-Accel-Buffering: no`).
 5. Build the timetable on the server (it is never committed; see `data/README.md`): download the feed into `data/raw/`, then
    `docker compose -f deploy/docker-compose.yml run --rm api python -m railsahiyog_api.timetable.build --gtfs /app/data/raw/<feed>.zip --data /app/data --out /app/data/build/timetable.json.gz`
    and restart the `api` service. The `data/build` folder must be writable by uid 10001.

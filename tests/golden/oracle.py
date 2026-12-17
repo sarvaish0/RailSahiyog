@@ -174,3 +174,92 @@ class Oracle:
             for j in unique
             if not any(k != j and k[0] >= j[0] and k[1] <= j[1] and k[2] <= j[2] for k in unique)
         }
+
+
+class MultiOracle(Oracle):
+    """Reference search for any number of changes (0 to 4).
+
+    For one departure from the source and a change budget k, the Pareto set
+    over (departure, arrival, changes) only needs the earliest arrival with
+    at most k changes. That is computed by plain recursion over "on train run
+    R, just reached stop i, k changes left", memoised, with no pruning beyond
+    the agreed rules. Nothing here assumes that arriving at a station earlier
+    is better, so the max-wait trap (RESEARCH.md 9.1) cannot hide journeys.
+    """
+
+    def search(
+        self,
+        sources: list[str],
+        targets: list[str],
+        date: int,
+        depart_after: int = 0,
+        depart_before: int = DAY - 1,
+        max_changes: int = 1,
+        max_wait: int = 360,
+    ) -> set[tuple[int, int, int]]:
+        import sys
+        from functools import cache
+
+        sys.setrecursionlimit(max(sys.getrecursionlimit(), 100_000))
+        src = [self.index[c] for c in sources]
+        dst = [self.index[c] for c in targets]
+        src_set, dst_set = set(src), set(dst)
+        limit = self.ellipse(src, dst)
+
+        @cache
+        def inside(station: int) -> bool:
+            if limit is None or station not in self.coords:
+                return True
+            at = self.coords[station]
+            a = min(
+                (distance_km(self.coords[s], at) for s in src if s in self.coords), default=None
+            )
+            b = min(
+                (distance_km(self.coords[t], at) for t in dst if t in self.coords), default=None
+            )
+            return a is None or b is None or a + b <= limit
+
+        never = 10**9
+
+        @cache
+        def best(t: int, sd: int, pos: int, k: int) -> int:
+            """Earliest arrival at a target, on run (t, sd) having just reached
+            stop `pos`, with at most k more changes."""
+            stops = self.trains[t][6]
+            if pos >= len(stops):
+                return never
+            station, arr_offset, _ = stops[pos]
+            arr = (sd - date) * DAY + arr_offset
+            if station in dst_set:
+                return arr  # Riding on only arrives later.
+            out = best(t, sd, pos + 1, k)
+            if k == 0 or station in src_set or not inside(station):
+                return out
+            for y, transfer in [(station, 0), *self.transfers[station]]:
+                if y in src_set or y in dst_set or (y != station and not inside(y)):
+                    continue
+                for t2, p2, sd2, _ in self.departures(y, date, arr + transfer, arr + max_wait):
+                    if t2 == t:
+                        continue
+                    out = min(out, best(t2, sd2, p2 + 1, k - 1))
+            return out
+
+        found: list[tuple[int, int, int]] = []
+        for s in src:
+            for t1, p1, sd1, dep in self.departures(s, date, depart_after, depart_before):
+                for k in range(max_changes + 1):
+                    arr = best(t1, sd1, p1 + 1, k)
+                    if arr < never:
+                        found.append((dep, arr, k))
+        found = [j for j in found if j[1] - j[0] <= MAX_DURATION]
+        if not found:
+            return set()
+        fastest = min(a - d for d, a, _ in found)
+        cap = min(math.ceil(fastest * DURATION_FACTOR), MAX_DURATION)
+        found = [j for j in found if j[1] - j[0] <= cap]
+        unique = set(found)
+        return {
+            j
+            for j in unique
+            if not any(k != j and k[0] >= j[0] and k[1] <= j[1] and k[2] <= j[2] for k in unique)
+        }

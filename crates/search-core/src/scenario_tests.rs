@@ -327,3 +327,65 @@ fn train_outside_its_date_range_is_ignored() {
     let tt = b.build();
     assert!(run(&tt, &query(&tt, &["A"], &["B"], MON)).is_empty());
 }
+
+/// A chain of five trains, each change after midnight of a new day, needs
+/// four changes: found with 4, not with 3. Times keep counting from the
+/// search date, so the last leg arrives on day 3.
+#[test]
+fn four_changes_across_three_midnights() {
+    let mut b = network(&["A", "V", "W", "X", "Y", "B"]);
+    let legs =
+        [("P", "A", "V"), ("Q", "V", "W"), ("R", "W", "X"), ("S", "X", "Y"), ("T", "Y", "B")];
+    for (i, (train, from, to)) in legs.iter().enumerate() {
+        // Each train leaves at 22:00 + 3 h per leg and runs 3 h, crossing midnight on some.
+        let dep = hm(22, 0) + i as i32 * hm(4, 0);
+        let start = dep.rem_euclid(1440);
+        b.add_train(
+            train,
+            "",
+            "",
+            daily(),
+            &[(from, start, start), (to, start + hm(3, 0), start + hm(3, 0))],
+        )
+        .unwrap();
+    }
+    let tt = b.build();
+    let mut q = query(&tt, &["A"], &["B"], MON);
+    q.depart_after = hm(21, 0);
+    q.limits = SearchLimits::new(3, 360).unwrap();
+    assert!(run(&tt, &q).is_empty(), "needs four changes");
+    q.limits = SearchLimits::new(4, 360).unwrap();
+    let found = run(&tt, &q);
+    assert_eq!(trains(&tt, &found), ["P+Q+R+S+T"]);
+    let j = &found[0];
+    assert_eq!(j.change_count(), 4);
+    assert_eq!(j.departure, hm(22, 0));
+    // 22:00 + 4 legs of 4 h + 3 h for the last = 17:00 two days later.
+    assert_eq!(j.arrival, hm(22, 0) + 4 * hm(4, 0) + hm(3, 0));
+    assert!(j.changes.iter().all(|c| c.wait == 60 && !c.tight));
+    assert_eq!(j.total_wait, 4 * 60);
+}
+
+/// With more changes allowed, a slower many-change journey does not hide
+/// the faster one, and journeys over twice the fastest are pruned.
+#[test]
+fn extra_changes_only_add_faster_or_fewer_change_options() {
+    let mut b = network(&["A", "X", "Y", "B"]);
+    // Direct, slow: 06:00 to 20:00.
+    b.add_train("D", "", "", daily(), &[("A", hm(6, 0), hm(6, 0)), ("B", hm(20, 0), hm(20, 0))])
+        .unwrap();
+    // Two changes, faster: arrives 12:00.
+    b.add_train("P", "", "", daily(), &[("A", hm(6, 0), hm(6, 0)), ("X", hm(7, 0), hm(7, 0))])
+        .unwrap();
+    b.add_train("Q", "", "", daily(), &[("X", hm(7, 30), hm(7, 30)), ("Y", hm(9, 0), hm(9, 0))])
+        .unwrap();
+    b.add_train("R", "", "", daily(), &[("Y", hm(10, 0), hm(10, 0)), ("B", hm(12, 0), hm(12, 0))])
+        .unwrap();
+    let tt = b.build();
+    let mut q = query(&tt, &["A"], &["B"], MON);
+    q.limits = SearchLimits::new(4, 360).unwrap();
+    // The direct train takes 14 h, more than twice the 6 h of P+Q+R: dropped.
+    assert_eq!(trains(&tt, &run(&tt, &q)), ["P+Q+R"]);
+    q.limits = SearchLimits::new(0, 360).unwrap();
+    assert_eq!(trains(&tt, &run(&tt, &q)), ["D"]);
+}

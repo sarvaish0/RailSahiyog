@@ -10,6 +10,7 @@ from typing import Any, Final
 import railsahiyog_search
 
 from railsahiyog_api import models
+from railsahiyog_api.seats.types import LegToCheck, leg_key, parse_leg_key
 from railsahiyog_api.timetable.build import EPOCH, FORMAT, day_number
 from railsahiyog_api.timetable.categories import UNRESERVED
 
@@ -39,6 +40,35 @@ class Params:
     offset: int = 0
 
 
+def diversify(cards: list[dict[str, Any]], n: int) -> list[dict[str, Any]]:
+    """Makes sure the first `n` "Best" cards include the fastest journey, the
+    one with fewest changes and the one with the shortest wait (RESEARCH.md
+    9.4), moving them up in place of the lowest-ranked cards. Order is kept
+    otherwise."""
+    if len(cards) <= n:
+        return cards
+    rank = {id(c): i for i, c in enumerate(cards)}
+    picks = [
+        min(cards, key=lambda c: (c["duration"], c["arrival"])),
+        min(cards, key=lambda c: (len(c["legs"]), c["arrival"])),
+        min(cards, key=lambda c: (c["total_wait"], c["arrival"])),
+    ]
+    pick_ids = {id(c) for c in picks}
+    top, rest = cards[:n], cards[n:]
+    for pick in picks:
+        if any(c is pick for c in top):
+            continue
+        movable = [i for i, c in enumerate(top) if id(c) not in pick_ids]
+        if not movable:
+            break
+        rest.append(top.pop(movable[-1]))
+        rest = [c for c in rest if c is not pick]
+        top.append(pick)
+    top.sort(key=lambda c: rank[id(c)])
+    rest.sort(key=lambda c: rank[id(c)])
+    return top + rest
+
+
 def _minutes(t: time) -> int:
     return t.hour * 60 + t.minute
 
@@ -61,10 +91,17 @@ class JourneySearch:
         self._names = {s[0]: s[1] for s in stations}
         index = {code: i for i, code in enumerate(self._codes)}
         self._categories: dict[str, str] = {}
+        # Train number -> runs: (category, first day, last day, weekdays,
+        # [(code, departure)]),
+        # to check leg keys sent back for seat checks.
+        self._runs: dict[str, list[tuple[str, int, int, int, list[tuple[str, int]]]]] = {}
         first_days, last_days = [], []
         trains: list[tuple[str, str, str, int, int, int, list[tuple[int, int, int]]]] = []
         for number, name, category, first, last, weekdays, stops in build["trains"]:
             self._categories[number] = category
+            self._runs.setdefault(number, []).append(
+                (category, first, last, weekdays, [(stations[s[0]][0], s[2]) for s in stops])
+            )
             first_days.append(first)
             last_days.append(last)
             trains.append(
@@ -160,6 +197,8 @@ class JourneySearch:
             sort=p.sort,
         )
         cards = raw["journeys"]
+        if p.sort == "best":
+            cards = diversify(cards, p.limit)
         page = cards[p.offset : p.offset + p.limit]
         midnight = datetime.combine(p.date, time(0), IST)
         return models.SearchResponse(
@@ -208,6 +247,7 @@ class JourneySearch:
                 departure=at(leg["departure"]),
                 arrival=at(leg["arrival"]),
                 duration_minutes=leg["arrival"] - leg["departure"],
+                seat_key=leg_key(leg["train"], leg["from"], leg["to"], at(leg["departure"]).date()),
             )
             for leg in j["legs"]
         ]
@@ -224,4 +264,47 @@ class JourneySearch:
             tight_connections=j["tight_connections"],
             legs=legs,
             change_points=points,
+        )
+
+    def leg_from_key(self, key: str) -> LegToCheck | None:
+        """The leg a seat key names, if that train runs it on that date.
+
+        Keys come back from clients, so each is checked against the timetable
+        before any provider request is spent on it.
+        """
+        parsed = parse_leg_key(key)
+        if parsed is None:
+            return None
+        train, board, alight, journey_date = parsed
+        day = day_number(journey_date)
+        for category, first, last, weekdays, stops in self._runs.get(train, []):
+            codes = [code for code, _ in stops]
+            if board not in codes or alight not in codes[codes.index(board) + 1 :]:
+                continue
+            departure = stops[codes.index(board)][1]
+            service_day = day - departure // 1440
+            weekday = (service_day + 3) % 7
+            if not (first <= service_day <= last and weekdays & (1 << weekday)):
+                continue
+            midnight = datetime.combine(journey_date, time(0), IST)
+            return LegToCheck(
+                key=key,
+                train=train,
+                category=category,
+                unreserved=category in UNRESERVED,
+                board=board,
+                alight=alight,
+                departure=midnight + timedelta(minutes=departure % 1440),
+            )
+        return None
+
+    def leg_to_check(self, leg: models.Leg) -> LegToCheck:
+        return LegToCheck(
+            key=leg.seat_key,
+            train=leg.train,
+            category=leg.category,
+            unreserved=leg.unreserved,
+            board=leg.board.code,
+            alight=leg.alight.code,
+            departure=leg.departure,
         )
