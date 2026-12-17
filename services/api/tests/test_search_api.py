@@ -97,3 +97,58 @@ def test_no_timetable_is_503(tmp_path: Any) -> None:
     with TestClient(create_app(settings)) as client:
         r = client.get("/search", params={"from": "A", "to": "B", "date": TUESDAY})
         assert r.status_code == 503
+
+
+def test_station_list_for_the_app(client: TestClient) -> None:
+    response = client.get("/stations")
+    assert response.status_code == 200, response.text
+    body = response.json()
+    codes = [s[0] for s in body["stations"]]
+    assert "A" in codes and codes == sorted(codes)
+    alpha = next(s for s in body["stations"] if s[0] == "A")
+    assert alpha[1] == "ALPHA JN"
+    assert isinstance(alpha[2], float) and isinstance(alpha[3], float)
+    # 12001 and 12003 call at A (cargo and suburban trains are dropped).
+    assert alpha[4] == 2
+    testpur = {"name": "Testpur", "aliases": ["Testville"], "stations": ["C1", "C2"]}
+    assert body["cities"] == [testpur]
+    etag = response.headers["etag"]
+    again = client.get("/stations", headers={"If-None-Match": etag})
+    assert again.status_code == 304
+
+
+def test_seat_streams_are_never_compressed(client: TestClient) -> None:
+    stream = client.get(
+        "/search/stream",
+        params={"from": "A", "to": "B", "date": TUESDAY},
+        headers={"Accept-Encoding": "gzip"},
+    )
+    assert stream.headers["content-type"].startswith("text/event-stream")
+    assert "content-encoding" not in stream.headers
+
+
+def test_reserved_only_searches_without_unreserved_trains(
+    mini_build: dict[str, object], seats: Any, tmp_path: Any
+) -> None:
+    import copy
+
+    from railsahiyog_api.search import JourneySearch
+
+    build = copy.deepcopy(mini_build)
+    trains_rows: Any = build["trains"]
+    for row in trains_rows:
+        if row[0] == "12001":
+            row[2] = "passenger"
+    app = create_app(
+        Settings(timetable_path=tmp_path / "missing.json.gz"),
+        search=JourneySearch(build),
+        seats=seats,
+    )
+    client = TestClient(app)
+    every = search(client, **{"from": "A", "to": "B"})
+    assert "12001" in trains(every)
+    assert every["journeys"][0]["legs"][0]["unreserved"] is True
+    reserved = search(client, **{"from": "A", "to": "B", "reserved_only": "true"})
+    assert reserved["reserved_only"] is True
+    assert all(not leg["unreserved"] for j in reserved["journeys"] for leg in j["legs"])
+    assert "12001" not in trains(reserved)

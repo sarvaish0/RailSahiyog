@@ -36,6 +36,7 @@ class Params:
     max_changes: int = 1
     max_wait_minutes: int = 360
     sort: models.SortOrder = "best"
+    reserved_only: bool = False
     limit: int = 10
     offset: int = 0
 
@@ -116,6 +117,25 @@ class JourneySearch:
             transfers.append((index[a], index[b], minutes))
             self._checked[(a, b)] = checked
 
+        # Trains calling at each station: ranks busy stations first in the
+        # app's station picker.
+        calls = [0] * len(stations)
+        for *_, stops in build["trains"]:
+            for stop in stops:
+                calls[stop[0]] += 1
+        self.station_list = models.StationList(
+            timetable_version=self.version,
+            attribution=self.attribution,
+            stations=[
+                (s[0], s[1], round(s[2], 4), round(s[3], 4), calls[i])
+                for i, s in enumerate(stations)
+            ],
+            cities=[
+                models.CityEntry(name=c["name"], aliases=c["aliases"], stations=c["stations"])
+                for c in build["cities"]
+            ],
+        )
+
         self._places: dict[str, models.Place] = {}
         for city in build["cities"]:
             place = models.Place(
@@ -128,10 +148,18 @@ class JourneySearch:
         for code in self._codes:
             self._places.setdefault(code.casefold(), self._station_place(code))
 
+        station_rows = [(s[0], s[1], s[2], s[3]) for s in stations]
         self._timetable = railsahiyog_search.Timetable(
+            self.version, station_rows, trains, transfers
+        )
+        # "Reserved trains only" (R1-Q5) searches a copy without unreserved
+        # trains, so the engine finds the best reserved journeys instead of
+        # filtering a Pareto set that unreserved trains shaped. Same stations,
+        # so station indices match.
+        self._reserved_timetable = railsahiyog_search.Timetable(
             self.version,
-            [(s[0], s[1], s[2], s[3]) for s in stations],
-            trains,
+            station_rows,
+            [t for t in trains if t[2] not in UNRESERVED],
             transfers,
         )
 
@@ -185,8 +213,9 @@ class JourneySearch:
         if before < after:
             raise SearchError(422, "depart_before is earlier than depart_after")
 
-        index = self._timetable.station_index
-        raw = self._timetable.search(
+        timetable = self._reserved_timetable if p.reserved_only else self._timetable
+        index = timetable.station_index
+        raw = timetable.search(
             [i for s in origin.stations if (i := index(s.code)) is not None],
             [i for s in destination.stations if (i := index(s.code)) is not None],
             day_number(p.date),
@@ -212,6 +241,7 @@ class JourneySearch:
             max_changes=p.max_changes,
             max_wait_minutes=p.max_wait_minutes,
             sort=p.sort,
+            reserved_only=p.reserved_only,
             total=len(cards),
             offset=p.offset,
             journeys=[self._journey(j, midnight) for j in page],
