@@ -1,23 +1,30 @@
 # Golden routes
 
-The golden set proves the search is correct (DECISIONS.md R3-Q9): 30 to 50 real routes with hand-checked answers, run in CI on every pull request. Each case is one JSON file in `cases/`. Cases must cover journeys crossing midnight, multi-day trains, weekday-only trains, cross-station changes in the same city, and max-wait edge cases (RESEARCH.md 9.1).
+The golden set proves the search is correct (DECISIONS.md R3-Q9): real routes with hand-checked answers, run in CI on every pull request. Each case is one JSON file in `cases/`. The target is 30 to 50 cases covering journeys crossing midnight, multi-day trains, weekday-only trains, cross-station changes in the same city, and max-wait edge cases (RESEARCH.md 9.1). Stage 1 has 13.
 
-Until the search engine exists (stage 1), the runner only checks that every case file is well formed. Once the engine is wired in, it runs each query and compares the result with `expect`.
+There are two kinds of test here:
+
+- `test_golden_routes.py` checks each case file is well formed, then runs its query through the API's search engine and checks `expect`. A journey counts as offered if a card shows it, including any of the card's alternative change stations.
+- `test_oracle.py` runs random station pairs (plus a few city pairs) through the engine and through `oracle.py`, a slow brute-force search written separately from the Rust code, and requires the same Pareto set of (departure, arrival, changes). It covers direct and one-change journeys.
+
+Both need the timetable build (`data/README.md`) and the API installed. Without the build they skip; with `RAILSAHIYOG_REQUIRE_TIMETABLE=1` (set in CI) they fail instead. A case whose `timetable_version` differs from the build's feed version fails, so answers get re-checked when the feed changes.
+
+**Status of the stage 1 cases:** each was checked against the pinned GTFS feed by the engine and the brute-force oracle together. None has yet been checked against an official Indian Railways timetable page; `checked_by` and `source` say so. A person should do that before launch.
 
 Case format (see `cases/_example.json`, which the runner skips because its name starts with `_`):
 
 | Field | Meaning |
 |---|---|
-| `id` | Short unique name |
+| `id` | Short unique name, same as the file name |
 | `description` | What the case tests and why |
-| `tags` | Any of `midnight`, `multi-day`, `weekday-only`, `cross-station`, `max-wait`, `direct` |
-| `timetable_version` | Timetable build the answer was checked against |
-| `query` | `from`, `to` (station codes or city names), `date`, optional `depart_after` / `depart_before`, `max_changes`, `max_wait_minutes` |
+| `tags` | Any of `midnight`, `multi-day`, `weekday-only`, `cross-station`, `max-wait`, `direct`, `one-change`, `city`, `filtered` |
+| `timetable_version` | Feed version the answer was checked against |
+| `query` | `from`, `to` (station codes or city names), `date`, optional `depart_after` / `depart_before` (`HH:MM`), `max_changes`, `max_wait_minutes` |
 | `expect.must_include` | Journeys that must appear: each a list of legs `{train, board, alight}` |
 | `expect.must_exclude` | Journeys that must not appear |
-| `checked_by`, `source` | Who verified the answer and against what (official timetable page, etc.) |
+| `checked_by`, `source` | Who verified the answer and against what |
 
 ```sh
-pip install pytest
+pip install ./crates/search-py ./services/api pytest
 pytest tests/golden
 ```

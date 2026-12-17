@@ -1,0 +1,45 @@
+{
+  "id": "mumbai-delhi-city-search",
+  "description": "Typing city names searches every station of both cities (R3-Q1). The Rajdhanis are offered from Borivali, their last Mumbai stop, since boarding there leaves later for the same arrival.",
+  "tags": [
+    "city",
+    "direct"
+  ],
+  "timetable_version": "2026-08-30-02-22-43",
+  "query": {
+    "from": "Mumbai",
+    "to": "Delhi",
+    "date": "2027-01-15",
+    "max_changes": 1,
+    "max_wait_minutes": 360
+  },
+  "expect": {
+    "must_include": [
+      [
+        {
+          "train": "12951",
+          "board": "BVI",
+          "alight": "NDLS"
+        }
+      ],
+      [
+        {
+          "train": "12953",
+          "board": "BVI",
+          "alight": "NZM"
+        }
+      ]
+    ],
+    "must_exclude": [
+      [
+        {
+          "train": "12951",
+          "board": "MMCT",
+          "alight": "NDLS"
+        }
+      ]
+    ]
+  },
+  "checked_by": "Claude, 17 Dec 2026: search engine and the brute-force oracle (tests/golden/oracle.py) agree on this query",
+  "source": "GTFS feed mdb-2867, feed_version 2026-08-30-02-22-43 (stop_times.txt, calendar.txt). Not yet checked against an official Indian Railways timetable page."
+}

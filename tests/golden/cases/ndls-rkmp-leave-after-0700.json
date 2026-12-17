@@ -1,0 +1,30 @@
+{
+  "id": "ndls-rkmp-leave-after-0700",
+  "description": "With 'leave after 07:00' the 06:00 Shatabdi is not offered.",
+  "tags": [
+    "direct"
+  ],
+  "timetable_version": "2026-08-30-02-22-43",
+  "query": {
+    "from": "NDLS",
+    "to": "RKMP",
+    "date": "2027-01-15",
+    "depart_after": "07:00",
+    "max_changes": 1,
+    "max_wait_minutes": 360
+  },
+  "expect": {
+    "must_include": [],
+    "must_exclude": [
+      [
+        {
+          "train": "12002",
+          "board": "NDLS",
+          "alight": "RKMP"
+        }
+      ]
+    ]
+  },
+  "checked_by": "Claude, 17 Dec 2026: search engine and the brute-force oracle (tests/golden/oracle.py) agree on this query",
+  "source": "GTFS feed mdb-2867, feed_version 2026-08-30-02-22-43 (stop_times.txt, calendar.txt). Not yet checked against an official Indian Railways timetable page."
+}

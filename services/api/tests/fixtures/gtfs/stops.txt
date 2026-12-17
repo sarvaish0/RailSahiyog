@@ -1,0 +1,6 @@
+stop_id,stop_code,stop_name,stop_lat,stop_lon
+A,A,ALPHA JN,20.0,75.0
+X,X,XRAY JN,20.0,75.5
+B,B,BRAVO,20.0,76.0
+C1,C1,CITY CENTRAL,20.0,75.8
+C2,C2,CITY EAST,20.01,75.81

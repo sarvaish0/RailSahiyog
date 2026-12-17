@@ -1,0 +1,30 @@
+{
+  "id": "hwh-ndls-rajdhani-not-sunday",
+  "description": "Howrah to New Delhi on a Sunday: the 12301 Rajdhani does not start on Sundays, so it is not offered.",
+  "tags": [
+    "direct",
+    "weekday-only"
+  ],
+  "timetable_version": "2026-08-30-02-22-43",
+  "query": {
+    "from": "HWH",
+    "to": "NDLS",
+    "date": "2027-01-17",
+    "max_changes": 1,
+    "max_wait_minutes": 360
+  },
+  "expect": {
+    "must_include": [],
+    "must_exclude": [
+      [
+        {
+          "train": "12301",
+          "board": "HWH",
+          "alight": "NDLS"
+        }
+      ]
+    ]
+  },
+  "checked_by": "Claude, 17 Dec 2026: search engine and the brute-force oracle (tests/golden/oracle.py) agree on this query",
+  "source": "GTFS feed mdb-2867, feed_version 2026-08-30-02-22-43 (stop_times.txt, calendar.txt). Not yet checked against an official Indian Railways timetable page."
+}

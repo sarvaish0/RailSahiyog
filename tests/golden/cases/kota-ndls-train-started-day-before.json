@@ -1,0 +1,33 @@
+{
+  "id": "kota-ndls-train-started-day-before",
+  "description": "Kota to New Delhi on 16 Jan, leaving 03:00 to 03:30: the 12951 Rajdhani that left Mumbai on 15 Jan passes Kota at 03:20 and must be found.",
+  "tags": [
+    "direct",
+    "multi-day",
+    "midnight"
+  ],
+  "timetable_version": "2026-08-30-02-22-43",
+  "query": {
+    "from": "KOTA",
+    "to": "NDLS",
+    "date": "2027-01-16",
+    "depart_after": "03:00",
+    "depart_before": "03:30",
+    "max_changes": 1,
+    "max_wait_minutes": 360
+  },
+  "expect": {
+    "must_include": [
+      [
+        {
+          "train": "12951",
+          "board": "KOTA",
+          "alight": "NDLS"
+        }
+      ]
+    ],
+    "must_exclude": []
+  },
+  "checked_by": "Claude, 17 Dec 2026: search engine and the brute-force oracle (tests/golden/oracle.py) agree on this query",
+  "source": "GTFS feed mdb-2867, feed_version 2026-08-30-02-22-43 (stop_times.txt, calendar.txt). Not yet checked against an official Indian Railways timetable page."
+}

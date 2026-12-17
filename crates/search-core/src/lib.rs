@@ -1,8 +1,20 @@
 //! Trip-based connection search for RailSahiyog.
 //!
-//! Stage 1 adds the timetable model, weekday-aware trip transfers and the
-//! search itself (RESEARCH.md section 9). For now this crate only holds the
-//! agreed search limits so CI has something real to build and test.
+//! - [`timetable`]: stations, trains with their running days, and a
+//!   per-station departure index ordered by time of day.
+//! - [`search`]: trip-based search with the wait window applied at each
+//!   change, range search over a departure window, Pareto filtering, one card
+//!   per train sequence and the agreed sort orders (RESEARCH.md section 9).
+//!
+//! This crate is plain Rust with no dependencies. The API reaches it through
+//! the PyO3 module in `crates/search-py`.
+
+pub mod geo;
+pub mod search;
+pub mod timetable;
+
+pub use search::{Change, Journey, Leg, Query, SearchOptions, SearchResult, SortBy, search};
+pub use timetable::{BuildError, Service, Station, StopTime, Timetable, TimetableBuilder, Train};
 
 /// Limits on a search, as agreed in DECISIONS.md ("Agreed before grilling").
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -32,6 +44,9 @@ impl Default for SearchLimits {
         Self { max_changes: 1, max_wait_minutes: 6 * 60 }
     }
 }
+
+#[cfg(test)]
+mod scenario_tests;
 
 #[cfg(test)]
 mod tests {

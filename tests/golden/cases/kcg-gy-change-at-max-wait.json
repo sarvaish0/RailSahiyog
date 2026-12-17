@@ -1,0 +1,36 @@
+{
+  "id": "kcg-gy-change-at-max-wait",
+  "description": "Kacheguda to Gooty, max wait 75 min: 12976 (started two days earlier in Jaipur) reaches Gooty Jn at 06:55 and 12163 leaves at 08:10, a 75 min wait, exactly the limit, so it is allowed.",
+  "tags": [
+    "max-wait",
+    "multi-day",
+    "one-change"
+  ],
+  "timetable_version": "2026-08-30-02-22-43",
+  "query": {
+    "from": "KCG",
+    "to": "GY",
+    "date": "2027-01-15",
+    "max_changes": 1,
+    "max_wait_minutes": 75
+  },
+  "expect": {
+    "must_include": [
+      [
+        {
+          "train": "12976",
+          "board": "KCG",
+          "alight": "GTL"
+        },
+        {
+          "train": "12163",
+          "board": "GTL",
+          "alight": "GY"
+        }
+      ]
+    ],
+    "must_exclude": []
+  },
+  "checked_by": "Claude, 17 Dec 2026: search engine and the brute-force oracle (tests/golden/oracle.py) agree on this query",
+  "source": "GTFS feed mdb-2867, feed_version 2026-08-30-02-22-43 (stop_times.txt, calendar.txt). Not yet checked against an official Indian Railways timetable page."
+}

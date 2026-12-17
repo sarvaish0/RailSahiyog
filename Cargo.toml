@@ -1,6 +1,9 @@
 [workspace]
 resolver = "3"
-members = ["crates/search-core"]
+members = ["crates/search-core", "crates/search-py"]
+# `cargo test` at the root checks the core only; the PyO3 module needs a
+# Python install to link, so it is built with maturin (see crates/search-py).
+default-members = ["crates/search-core"]
 
 [workspace.package]
 edition = "2024"

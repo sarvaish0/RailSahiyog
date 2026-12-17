@@ -22,3 +22,8 @@ Target: one AWS Lightsail instance in Mumbai (ap-south-1), 2 GB RAM / 2 vCPU, ru
 2. Install Docker and the Compose plugin; clone this repo to `DEPLOY_PATH` with a read-only deploy key.
 3. Copy `deploy/.env.example` to `deploy/.env` and fill it in.
 4. Put a reverse proxy with TLS (for example Caddy) in front of `127.0.0.1:8000`.
+5. Build the timetable on the server (it is never committed; see `data/README.md`): download the feed into `data/raw/`, then
+   `docker compose -f deploy/docker-compose.yml run --rm api python -m railsahiyog_api.timetable.build --gtfs /app/data/raw/<feed>.zip --data /app/data --out /app/data/build/timetable.json.gz`
+   and restart the `api` service. The `data/build` folder must be writable by uid 10001.
+
+The image is built from the repository root (`services/api/Dockerfile`), because it compiles the Rust search core into a wheel first.
