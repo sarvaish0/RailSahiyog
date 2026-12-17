@@ -1,0 +1,19 @@
+# Production stack on the Lightsail server (DECISIONS.md R3-Q6): API (with the
+# Rust search core inside it from stage 1) and Redis. The PWA is static and
+# served from a CDN, not from here.
+services:
+  api:
+    build: ../services/api
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      RAILSAHIYOG_REDIS_URL: redis://redis:6379/0
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      - redis
+
+  redis:
+    image: redis:8-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]

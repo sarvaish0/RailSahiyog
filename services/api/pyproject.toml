@@ -1,0 +1,42 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "railsahiyog-api"
+version = "0.0.1"
+description = "RailSahiyog HTTP API: journey search and seat-check orchestration"
+readme = "README.md"
+requires-python = ">=3.14"
+dependencies = [
+    "fastapi>=0.168,<1",
+    "uvicorn[standard]>=0.58",
+    "pydantic-settings>=2.16",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=9.2",
+    "httpx>=0.29",
+    "ruff>=0.17",
+    "mypy>=2.5",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/railsahiyog_api"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+
+[tool.ruff]
+line-length = 100
+target-version = "py314"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
+
+[tool.mypy]
+strict = true
+packages = ["railsahiyog_api"]
+mypy_path = "src"

@@ -1,0 +1,33 @@
+# OS and editors
+.DS_Store
+Thumbs.db
+.idea/
+*.swp
+
+# Secrets and local env
+.env
+.env.*
+!.env.example
+
+# Node / SvelteKit (more in apps/web/.gitignore)
+node_modules/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+dist/
+build/
+
+# Rust
+/target/
+
+# Timetable data: raw downloads and builds are never committed (see data/README.md)
+data/raw/
+data/build/
+*.zip

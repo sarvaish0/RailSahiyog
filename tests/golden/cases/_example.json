@@ -1,0 +1,24 @@
+{
+  "id": "example-one-change",
+  "description": "Template only. Copy this file, drop the leading underscore and fill in a real, hand-checked route.",
+  "tags": ["max-wait"],
+  "timetable_version": "YYYY-MM-DD",
+  "query": {
+    "from": "AAA",
+    "to": "CCC",
+    "date": "2027-01-15",
+    "max_changes": 1,
+    "max_wait_minutes": 360
+  },
+  "expect": {
+    "must_include": [
+      [
+        { "train": "00000", "board": "AAA", "alight": "BBB" },
+        { "train": "00001", "board": "BBB", "alight": "CCC" }
+      ]
+    ],
+    "must_exclude": []
+  },
+  "checked_by": "name",
+  "source": "where the answer was verified"
+}
