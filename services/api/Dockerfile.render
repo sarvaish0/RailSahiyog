@@ -1,0 +1,50 @@
+# syntax=docker/dockerfile:1
+# Free hosting on Render (no card needed). See deploy/RENDER.md.
+# Same as services/api/Dockerfile, except that:
+#  - the timetable is built into the image, because Render's free disk is wiped
+#    on every restart;
+#  - it listens on $PORT, which Render sets;
+#  - there is no Redis: seat cache and budget stay in memory (fine on the mock
+#    provider).
+# Build from the repository root:
+#   docker build -f services/api/Dockerfile.render .
+
+FROM python:3.14 AS search-core
+ENV PIP_NO_CACHE_DIR=1 PATH=/root/.cargo/bin:$PATH
+RUN curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable \
+    && pip install "maturin>=1.16,<2"
+WORKDIR /src
+COPY Cargo.toml Cargo.lock rustfmt.toml ./
+COPY crates ./crates
+RUN maturin build --release --manifest-path crates/search-py/Cargo.toml --out /wheels
+
+FROM python:3.14-slim AS runtime
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    RAILSAHIYOG_TIMETABLE_PATH=/app/data/build/timetable.json.gz \
+    RAILSAHIYOG_SEAT_STORE=memory \
+    RAILSAHIYOG_SEAT_PROVIDER=mock \
+    RAILSAHIYOG_SEAT_FALLBACK=none
+
+WORKDIR /app
+COPY --from=search-core /wheels /wheels
+RUN pip install /wheels/*.whl && rm -rf /wheels
+COPY services/api/pyproject.toml services/api/README.md ./
+COPY services/api/src ./src
+RUN pip install .
+COPY data/cities.csv data/transfers.csv data/train_overrides.csv ./data/
+
+# Timetable build (data/README.md): pinned feed, checked by its SHA-256.
+ARG GTFS_URL=https://files.mobilitydatabase.org/mdb-2867/mdb-2867-202608310026/mdb-2867-202608310026.zip
+ARG GTFS_SHA256=a0347d046ccc66b182f08df88dd5eb6153fd19610a58c87d14e1e6910c937be8
+ADD --checksum=sha256:${GTFS_SHA256} ${GTFS_URL} /tmp/gtfs.zip
+RUN mkdir -p data/build \
+    && python -m railsahiyog_api.timetable.build --gtfs /tmp/gtfs.zip --data /app/data --out /app/data/build/timetable.json.gz \
+    && rm /tmp/gtfs.zip
+
+RUN useradd --create-home --uid 10001 app
+USER app
+
+EXPOSE 10000
+CMD ["sh", "-c", "exec uvicorn railsahiyog_api.main:app --host 0.0.0.0 --port ${PORT:-10000} --proxy-headers --forwarded-allow-ips='*'"]
