@@ -7,7 +7,7 @@
 	import { journeyId, queryToParams } from '../query';
 	import type { Journey, SearchQuery, SeatResult } from '../types';
 	import { goto } from '$app/navigation';
-	import { afloat, ripple } from '../actions';
+	import { ripple } from '../actions';
 	import { journeySea } from '../journey';
 	import { plink, sea } from '../sea.svelte';
 	import JourneyStrip from './JourneyStrip.svelte';
@@ -53,8 +53,9 @@
 	);
 	const waits = $derived(journey.change_points.map((c) => c.recommended));
 	const mood = $derived(journeySea(journey));
-	const wet = $derived(index < 4 && sea.motion === 'full');
-	let bobbing = $state(false);
+	const enter = $derived(index < 6 && sea.motion !== 'none');
+	const depth = $derived(Math.min(journey.changes, 4));
+	let pressed = $state(false);
 
 	/* Opening details: the card bobs and (if sound is on) plinks first. */
 	function open(e: MouseEvent) {
@@ -63,182 +64,177 @@
 		plink();
 		if (sea.motion === 'none') return;
 		e.preventDefault();
-		bobbing = true;
-		setTimeout(() => void goto(resolve(`/journey?${params}`)), 220);
+		pressed = true;
+		setTimeout(() => void goto(resolve(`/journey?${params}`)), 120);
 	}
 </script>
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
 <article
-	class="card"
+	class="card d{depth}"
 	class:tight={journey.tight_connections > 0}
-	class:wet
-	class:bobbing
+	class:enter
+	class:pressed
+	class:slab={depth >= 2}
 	style:--i={index}
-	use:afloat
 	use:ripple
 	onclick={open}
 >
 	<span class="ripple-host" aria-hidden="true"></span>
-	{#if wet}
-		<span class="drips" aria-hidden="true"><i></i><i></i><i></i></span>
-	{/if}
-	<h2>
-		<a href={resolve(`/journey?${params}`)} class="times">
-			<span class="time">{clock(journey.departure)}</span>{#if departOffset > 0}<sup>
-					{t('nextDay', { n: departOffset })}
-				</sup>{/if}
-			<span class="arrow" aria-hidden="true"></span>
-			<span class="visually-hidden">–</span>
-			<span class="time">{clock(journey.arrival)}</span>{#if arriveOffset > 0}<sup>
-					{t('nextDay', { n: arriveOffset })}
-				</sup>{/if}
-			<span class="visually-hidden">, {t('viewJourney')}</span>
-		</a>
-	</h2>
-	<p class="places">
-		<span>{name(first.board.code)}</span>
-		<span>{name(last.alight.code)}</span>
-	</p>
-
-	<JourneyStrip {journey} />
-
-	<p class="facts">
-		<span><b>{duration(journey.duration_minutes)}</b></span>
-		<span>{changesLabel(journey.changes)}</span>
-		{#each waits as w, i (i)}
-			<span>
-				{t('waitAt', {
-					t: duration(w.wait_minutes),
-					station: w.cross_station
-						? `${name(w.alight_at.code)} → ${name(w.board_at.code)}`
-						: name(w.board_at.code)
-				})}
-			</span>
-		{/each}
-	</p>
-
-	{#if mood || cross || journey.legs.some((l) => l.unreserved)}
-		<p class="badges">
-			{#if mood === 'stormy'}
-				<span class="badge tight" title={t('tightHint')}>
-					<SeaIcon name="storm" size={20} />{t('seaStormy')}
-				</span>
-			{:else if mood === 'choppy'}
-				<span class="badge choppy" title={t('seaChoppyHint')}>
-					<SeaIcon name="choppy" size={20} />{t('seaChoppy')}
-				</span>
-			{:else if mood === 'calm'}
-				<span class="badge calm" title={t('seaCalmHint')}>
-					<SeaIcon name="calm" size={20} />{t('seaCalm')}
-				</span>
-			{/if}
-			{#if cross}<span class="badge cross">
-					<SeaIcon name="ferry" size={20} />{t('crossStation')}
-				</span>{/if}
-			{#if journey.legs.some((l) => l.unreserved)}<span class="badge plain">
-					{t('unreserved')}
-				</span>{/if}
+	<div class="trip">
+		<h2>
+			<a href={resolve(`/journey?${params}`)} class="times">
+				<span class="time">{clock(journey.departure)}</span>{#if departOffset > 0}<sup>
+						{t('nextDay', { n: departOffset })}
+					</sup>{/if}
+				<span class="arrow" aria-hidden="true"></span>
+				<span class="visually-hidden">–</span>
+				<span class="time">{clock(journey.arrival)}</span>{#if arriveOffset > 0}<sup>
+						{t('nextDay', { n: arriveOffset })}
+					</sup>{/if}
+				<span class="visually-hidden">, {t('viewJourney')}</span>
+			</a>
+		</h2>
+		<p class="places">
+			<span>{name(first.board.code)}</span>
+			<span>{name(last.alight.code)}</span>
 		</p>
-	{/if}
 
-	<div class="seats">
-		<div class="seat-lines">
-			{#each journey.legs as leg (leg.seat_key)}
-				<SeatLine {leg} seat={seats[leg.seat_key]} checking={checking[leg.seat_key]} {seatClass} />
+		<JourneyStrip {journey} />
+
+		<p class="facts">
+			<span><b>{duration(journey.duration_minutes)}</b></span>
+			<span>{changesLabel(journey.changes)}</span>
+			{#each waits as w, i (i)}
+				<span>
+					{t('waitAt', {
+						t: duration(w.wait_minutes),
+						station: w.cross_station
+							? `${name(w.alight_at.code)} → ${name(w.board_at.code)}`
+							: name(w.board_at.code)
+					})}
+				</span>
 			{/each}
-		</div>
-		{#if sampleData && anyChecked}
-			<p class="sample">{t('seatsSample')}</p>
+		</p>
+
+		{#if mood || cross || journey.legs.some((l) => l.unreserved)}
+			<p class="badges">
+				{#if mood === 'stormy'}
+					<span class="badge tight" title={t('tightHint')}>
+						<SeaIcon name="storm" size={20} />{t('seaStormy')}
+					</span>
+				{:else if mood === 'choppy'}
+					<span class="badge choppy" title={t('seaChoppyHint')}>
+						<SeaIcon name="choppy" size={20} />{t('seaChoppy')}
+					</span>
+				{:else if mood === 'calm'}
+					<span class="badge calm" title={t('seaCalmHint')}>
+						<SeaIcon name="calm" size={20} />{t('seaCalm')}
+					</span>
+				{/if}
+				{#if cross}<span class="badge cross">
+						<SeaIcon name="ferry" size={20} />{t('crossStation')}
+					</span>{/if}
+				{#if journey.legs.some((l) => l.unreserved)}<span class="badge plain">
+						{t('unreserved')}
+					</span>{/if}
+			</p>
 		{/if}
 	</div>
+	<div class="side">
+		<div class="seats">
+			<div class="seat-lines">
+				{#each journey.legs as leg (leg.seat_key)}
+					<SeatLine
+						{leg}
+						seat={seats[leg.seat_key]}
+						checking={checking[leg.seat_key]}
+						{seatClass}
+					/>
+				{/each}
+			</div>
+			{#if sampleData && anyChecked}
+				<p class="sample">{t('seatsSample')}</p>
+			{/if}
+		</div>
 
-	<div class="actions">
-		{#if canCheck && unchecked && !anyChecking && journey.seat_check !== 'none'}
-			<button type="button" class="btn" onclick={oncheck}>{t('checkSeats')}</button>
-		{/if}
-		<a class="more" href={resolve(`/journey?${params}`)}>{t('viewJourney')}</a>
+		<div class="actions">
+			{#if canCheck && unchecked && !anyChecking && journey.seat_check !== 'none'}
+				<button type="button" class="btn" onclick={oncheck}>{t('checkSeats')}</button>
+			{/if}
+			<a class="more" href={resolve(`/journey?${params}`)}>{t('viewJourney')}</a>
+		</div>
 	</div>
 </article>
 
 <style>
+	/* Surface cards (direct, 1 change) are light; deeper ones go dark. The
+	 * .slab class on deep cards flips the text tokens, as on every panel. */
 	.card {
 		position: relative;
-		background: var(--panel);
-		border: 1px solid var(--panel-edge);
+		display: grid;
+		gap: 0.9rem 1.6rem;
+		padding: 1.05rem 1.15rem 0.95rem;
 		border-radius: var(--radius);
-		padding: 0.95rem 1rem 0.85rem;
-		box-shadow:
-			0 1px 0 #fff inset,
-			0 14px 30px -14px rgb(2 26 44 / 0.55);
-		transform-origin: 50% 100%;
+		border: 1.5px solid rgb(255 255 255 / 0.25);
+		box-shadow: 0 18px 36px -22px rgb(0 0 0 / 0.75);
+		color: var(--ink);
+		transition: transform 160ms var(--ease-out);
 	}
-	/* Glassy sheen and condensation beads along the top edge. */
-	.card::before,
-	.card::after {
-		content: '';
-		position: absolute;
-		pointer-events: none;
-		border-radius: inherit;
+	.card:not(.slab) {
+		--ink: #0b2239;
+		--ink-2: #2f4a5f;
+		--line: rgb(11 34 57 / 0.28);
+		--surface: rgb(255 255 255 / 0.6);
+		--paper: rgb(11 34 57 / 0.07);
+		--coach: #07506f;
+		--coach-wash: rgb(11 110 153 / 0.14);
+		--coach-deep: #07506f;
+		color-scheme: light;
 	}
-	.card::before {
-		inset: 0;
-		background: linear-gradient(
-			115deg,
-			rgb(255 255 255 / 0.55) 0 12%,
-			transparent 12% 70%,
-			rgb(255 255 255 / 0.25) 70% 74%,
-			transparent 74%
-		);
-		mix-blend-mode: soft-light;
+	.d0 {
+		background: var(--d0);
 	}
-	.card::after {
-		inset: -3px 8% auto;
-		height: 10px;
-		border-radius: 0;
-		background:
-			radial-gradient(
-				circle at 4% 60%,
-				rgb(255 255 255 / 0.95) 0 1.6px,
-				rgb(11 110 153 / 0.35) 2.2px,
-				transparent 3px
-			),
-			radial-gradient(
-				circle at 17% 40%,
-				rgb(255 255 255 / 0.95) 0 2.2px,
-				rgb(11 110 153 / 0.35) 2.8px,
-				transparent 3.6px
-			),
-			radial-gradient(
-				circle at 31% 70%,
-				rgb(255 255 255 / 0.95) 0 1.2px,
-				rgb(11 110 153 / 0.3) 1.8px,
-				transparent 2.4px
-			),
-			radial-gradient(
-				circle at 52% 50%,
-				rgb(255 255 255 / 0.95) 0 1.8px,
-				rgb(11 110 153 / 0.35) 2.4px,
-				transparent 3.2px
-			),
-			radial-gradient(
-				circle at 68% 65%,
-				rgb(255 255 255 / 0.95) 0 1.3px,
-				rgb(11 110 153 / 0.3) 1.9px,
-				transparent 2.5px
-			),
-			radial-gradient(
-				circle at 83% 45%,
-				rgb(255 255 255 / 0.95) 0 2px,
-				rgb(11 110 153 / 0.35) 2.6px,
-				transparent 3.4px
-			),
-			radial-gradient(
-				circle at 97% 60%,
-				rgb(255 255 255 / 0.95) 0 1.4px,
-				rgb(11 110 153 / 0.3) 2px,
-				transparent 2.6px
-			);
+	.d1 {
+		background: var(--d1);
+	}
+	.d2 {
+		background: var(--d2);
+	}
+	.d3 {
+		background: var(--d3);
+	}
+	.d4 {
+		background: var(--d4);
+	}
+	.card.slab {
+		--ink-2: #cfe9f0;
+	}
+	.card.tight {
+		border: 2px solid var(--signal);
+	}
+	@media (min-width: 48rem) {
+		.card {
+			grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+			align-items: start;
+		}
+		.side {
+			padding-left: 1.6rem;
+			border-left: 1.5px dashed var(--line);
+		}
+	}
+	.card.enter {
+		animation: rise 280ms var(--ease-out) both;
+		animation-delay: calc(var(--i) * 45ms);
+	}
+	@keyframes rise {
+		from {
+			opacity: 0;
+			translate: 0 10px;
+		}
+	}
+	.card.pressed {
+		transform: scale(0.99);
 	}
 	.ripple-host {
 		position: absolute;
@@ -247,107 +243,11 @@
 		border-radius: inherit;
 		pointer-events: none;
 	}
-	.card.tight {
-		border-left: 5px solid var(--signal);
-	}
-	/* Rising from below the waterline, then dripping (first 4 cards only). */
-	.card.wet {
-		animation: surface 0.8s cubic-bezier(0.2, 0.9, 0.3, 1.25) both;
-		animation-delay: calc(var(--i) * 90ms);
-	}
-	@keyframes surface {
-		from {
-			translate: 0 56px;
-			opacity: 0;
-			filter: blur(2px) saturate(0.6);
-		}
-		60% {
-			opacity: 1;
-			filter: none;
-		}
-		to {
-			translate: 0 0;
-		}
-	}
-	.drips {
-		position: absolute;
-		inset: auto 10% 0;
-		height: 0;
-		pointer-events: none;
-	}
-	.drips i {
-		position: absolute;
-		top: -2px;
-		width: 6px;
-		height: 8px;
-		border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
-		background: radial-gradient(circle at 35% 35%, #fff, rgb(63 194 207 / 0.9));
-		opacity: 0;
-		animation: drip 1.1s ease-in both;
-		animation-delay: calc(var(--i) * 90ms + 0.55s);
-	}
-	.drips i:nth-child(1) {
-		left: 12%;
-	}
-	.drips i:nth-child(2) {
-		left: 47%;
-		animation-delay: calc(var(--i) * 90ms + 0.75s);
-	}
-	.drips i:nth-child(3) {
-		left: 83%;
-		animation-delay: calc(var(--i) * 90ms + 0.65s);
-	}
-	@keyframes drip {
-		0% {
-			opacity: 0;
-			translate: 0 -4px;
-			scale: 0.4 0.4;
-		}
-		25% {
-			opacity: 1;
-			scale: 1 1.2;
-		}
-		100% {
-			opacity: 0;
-			translate: 0 26px;
-			scale: 0.7 1.4;
-		}
-	}
-	/* Floating into view: a small, settling sway. */
-	.card:global(.afloat) {
-		animation: sway-in 2.2s ease-out;
-	}
-	.card.wet:global(.afloat) {
-		animation:
-			surface 0.8s cubic-bezier(0.2, 0.9, 0.3, 1.25) both calc(var(--i) * 90ms),
-			sway-in 2.2s ease-out calc(var(--i) * 90ms + 0.8s);
-	}
-	@keyframes sway-in {
-		20% {
-			rotate: 1.6deg;
-		}
-		45% {
-			rotate: -1.1deg;
-		}
-		70% {
-			rotate: 0.5deg;
-		}
-		to {
-			rotate: 0deg;
-		}
-	}
-	.card.bobbing {
-		animation: bob-open 0.22s ease-in-out !important;
-	}
-	@keyframes bob-open {
-		50% {
-			translate: 0 5px;
-			scale: 0.985;
-		}
-	}
 	h2 {
-		font-size: var(--step-2);
-		line-height: 1.1;
+		font-size: clamp(1.9rem, 3.2vw, 3rem);
+		font-weight: 800;
+		line-height: 1;
+		letter-spacing: -0.02em;
 	}
 	.times {
 		display: flex;
@@ -355,11 +255,12 @@
 		gap: 0.25rem;
 		color: var(--ink);
 		text-decoration: none;
-		font-weight: 700;
-		letter-spacing: -0.01em;
 	}
-	.times:hover .time {
-		text-decoration: underline;
+	@media (hover: hover) and (pointer: fine) {
+		.times:hover .time {
+			text-decoration: underline;
+			text-decoration-thickness: 3px;
+		}
 	}
 	sup {
 		font-size: 0.75rem;
@@ -369,16 +270,20 @@
 	}
 	.arrow {
 		flex: 1;
-		height: 2px;
-		margin: 0 0.5rem;
-		background: var(--line);
+		height: 3px;
+		margin: 0 0.6rem;
+		border-radius: 2px;
+		background: var(--ink);
+		opacity: 0.5;
 	}
 	.places {
 		display: flex;
 		justify-content: space-between;
 		gap: 1rem;
+		margin-top: 0.3rem;
 		color: var(--ink-2);
 		font-size: var(--step--1);
+		font-weight: 600;
 	}
 	.places span:last-child {
 		text-align: right;
@@ -395,9 +300,7 @@
 		margin-top: 0.4rem;
 	}
 	.seats {
-		margin-top: 0.6rem;
-		padding-top: 0.55rem;
-		border-top: 1.5px dashed var(--line);
+		min-width: 0;
 	}
 	.seat-lines {
 		display: grid;
@@ -409,6 +312,9 @@
 		font-weight: 600;
 		color: var(--amber);
 	}
+	.card:not(.slab) .sample {
+		color: #6b4600;
+	}
 	.actions {
 		display: flex;
 		align-items: center;
@@ -416,15 +322,12 @@
 		gap: 0.75rem;
 		margin-top: 0.6rem;
 	}
-	.actions .btn {
-		position: relative;
-		border-radius: 999px;
-	}
 	.more {
 		margin-left: auto;
 		min-height: 44px;
 		display: inline-flex;
 		align-items: center;
-		font-weight: 600;
+		font-weight: 700;
+		color: var(--ink);
 	}
 </style>

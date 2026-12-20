@@ -74,153 +74,186 @@
 		<p class="notice panel">{t('notFound')}</p>
 	{/if}
 {:else if query}
-	<header class="head panel">
-		<h1>
-			<span class="time">{clock(journey.departure)}</span>
-			{name(journey.legs[0].board.code)}
-			<span class="visually-hidden">{t('to')}</span>
-			<span aria-hidden="true">–</span>
-			<span class="time">{clock(journey.arrival)}</span><sup>{plusDays(journey.arrival)}</sup>
-			{name(journey.legs[journey.legs.length - 1].alight.code)}
-		</h1>
-		<p class="facts">
-			{longDate(query.date)}, {duration(journey.duration_minutes)}, {changesLabel(
-				journey.changes
-			)}{journey.changes ? `, ${t('totalWait')} ${duration(journey.total_wait_minutes)}` : ''}
-		</p>
-		<JourneyStrip {journey} />
-	</header>
+	<div class="journey">
+		<aside class="rail">
+			<header class="head panel">
+				<h1>
+					<span class="end">
+						<span class="time">{clock(journey.departure)}</span>
+						<span class="nm">{name(journey.legs[0].board.code)}</span>
+					</span>
+					<span class="visually-hidden">{t('to')}</span>
+					<span class="dash" aria-hidden="true"></span>
+					<span class="end">
+						<span class="time">{clock(journey.arrival)}</span><sup>{plusDays(journey.arrival)}</sup>
+						<span class="nm">{name(journey.legs[journey.legs.length - 1].alight.code)}</span>
+					</span>
+				</h1>
+				<p class="facts">
+					{longDate(query.date)}, {duration(journey.duration_minutes)}, {changesLabel(
+						journey.changes
+					)}{journey.changes ? `, ${t('totalWait')} ${duration(journey.total_wait_minutes)}` : ''}
+				</p>
+				<JourneyStrip {journey} />
+			</header>
 
-	{#if sample && anyChecked}
-		<p class="driftwood sample">{t('seatsSampleLong')}</p>
-	{/if}
-
-	<ol class="timeline panel">
-		{#each journey.legs as leg, i (leg.seat_key)}
-			<li class="stop" class:first={i === 0}>
-				<span class="clock time">
-					{clock(leg.departure)}{#if days(leg.departure) > 0}<sup aria-hidden="true">
-							+{days(leg.departure)}
-						</sup><span class="visually-hidden">{plusDays(leg.departure)}</span>{/if}
-				</span>
-				<span class="station">
-					<b>{name(leg.board.code)}</b> <span class="code">{leg.board.code}</span>
-				</span>
-			</li>
-			<li class="ride">
-				<span class="boat"><SeaIcon name="boat" size={24} /></span>
-				<div class="ride-body">
-					<h2>
-						<span class="num">{leg.train}</span>
-						{leg.train_name}
-					</h2>
-					<p class="meta">
-						{categoryName(leg.category)}, {duration(leg.duration_minutes)}
-					</p>
-					<div class="seat">
-						<span class="seat-label">{t('seats')}</span>
-						<SeatLine
-							{leg}
-							seat={session.seats[leg.seat_key]}
-							checking={session.checking[leg.seat_key]}
-							{seatClass}
-							showTrain={false}
-							allClasses
-						/>
-					</div>
-				</div>
-			</li>
-			<li class="stop" class:last={i === journey.legs.length - 1}>
-				<span class="clock time">
-					{clock(leg.arrival)}{#if days(leg.arrival) > 0}<sup aria-hidden="true">
-							+{days(leg.arrival)}
-						</sup><span class="visually-hidden">{plusDays(leg.arrival)}</span>{/if}
-				</span>
-				<span class="station">
-					<b>{name(leg.alight.code)}</b> <span class="code">{leg.alight.code}</span>
-				</span>
-			</li>
-			{#if journey.change_points[i]}
-				{@const cp = journey.change_points[i]}
-				{@const c = cp.recommended}
-				{@const mood = seaState(c)}
-				{@const marker = changeMarker(c)}
-				<li class="change {mood}">
-					<span class="marker {marker}"><SeaIcon name={marker} size={26} /></span>
-					<div class="change-body">
-						<p class="wait">
-							<b>{t('waitShort', { t: duration(c.wait_minutes) })}</b>
-							{t('changeAt', { station: changeTitle(c) })}
-						</p>
-						<p class="sea-line">
-							{#if mood === 'stormy'}
-								<span class="badge tight"><SeaIcon name="storm" size={20} />{t('seaStormy')}</span>
-								{t('tightHint')}
-							{:else if mood === 'choppy'}
-								<span class="badge choppy">
-									<SeaIcon name="choppy" size={20} />{t('seaChoppy')}
-								</span>
-								{t('seaChoppyHint')}
-							{:else}
-								<span class="badge calm"><SeaIcon name="calm" size={20} />{t('seaCalm')}</span>
-								{t('seaCalmHint')}
-							{/if}
-						</p>
-						{#if marker === 'harbour'}
-							<p>
-								<span class="badge plain"><SeaIcon name="harbour" size={20} />{t('harbour')}</span>
-							</p>
-						{/if}
-						{#if c.cross_station}
-							<p>
-								<span class="badge cross">
-									<SeaIcon name="ferry" size={20} />{t('crossStation')}
-								</span>
-								{t('crossStationHint', {
-									a: name(c.alight_at.code),
-									b: name(c.board_at.code),
-									t: duration(c.transfer_minutes)
-								})}
-							</p>
-							{#if !c.transfer_checked}<p class="muted">{t('transferUnchecked')}</p>{/if}
-						{/if}
-						{#if cp.alternatives.length}
-							<details class="alts">
-								<summary>{t('alsoChangeAt')} ({cp.alternatives.length})</summary>
-								<ul>
-									{#each cp.alternatives as a, k (k)}
-										<li>
-											<b>{changeTitle(a)}</b>:
-											<span class="time">{clock(a.arrival)}–{clock(a.departure)}</span>,
-											{t('waitShort', { t: duration(a.wait_minutes) })}
-											{#if a.tight}<span class="badge tight">{t('tight')}</span>{/if}
-										</li>
-									{/each}
-								</ul>
-							</details>
-						{/if}
-					</div>
-				</li>
+			<div class="mapbox panel">
+				<JourneyMap {journey} />
+			</div>
+		</aside>
+		<div class="stream">
+			{#if sample && anyChecked}
+				<p class="driftwood sample">{t('seatsSampleLong')}</p>
 			{/if}
-		{/each}
-	</ol>
 
-	{#if prefs.online && session.status === 'ready' && unchecked && !checking && journey.seat_check !== 'none'}
-		<button type="button" class="btn primary check" onclick={() => session.checkSeats(journey)}>
-			{t('checkSeats')}
-		</button>
-	{/if}
+			<ol class="timeline panel">
+				{#each journey.legs as leg, i (leg.seat_key)}
+					<li class="stop" class:first={i === 0}>
+						<span class="clock time">
+							{clock(leg.departure)}{#if days(leg.departure) > 0}<sup aria-hidden="true">
+									+{days(leg.departure)}
+								</sup><span class="visually-hidden">{plusDays(leg.departure)}</span>{/if}
+						</span>
+						<span class="station">
+							<b>{name(leg.board.code)}</b> <span class="code">{leg.board.code}</span>
+						</span>
+					</li>
+					<li class="ride">
+						<span class="boat"><SeaIcon name="boat" size={24} /></span>
+						<div class="ride-body">
+							<h2>
+								<span class="num">{leg.train}</span>
+								{leg.train_name}
+							</h2>
+							<p class="meta">
+								{categoryName(leg.category)}, {duration(leg.duration_minutes)}
+							</p>
+							<div class="seat">
+								<span class="seat-label">{t('seats')}</span>
+								<SeatLine
+									{leg}
+									seat={session.seats[leg.seat_key]}
+									checking={session.checking[leg.seat_key]}
+									{seatClass}
+									showTrain={false}
+									allClasses
+								/>
+							</div>
+						</div>
+					</li>
+					<li class="stop" class:last={i === journey.legs.length - 1}>
+						<span class="clock time">
+							{clock(leg.arrival)}{#if days(leg.arrival) > 0}<sup aria-hidden="true">
+									+{days(leg.arrival)}
+								</sup><span class="visually-hidden">{plusDays(leg.arrival)}</span>{/if}
+						</span>
+						<span class="station">
+							<b>{name(leg.alight.code)}</b> <span class="code">{leg.alight.code}</span>
+						</span>
+					</li>
+					{#if journey.change_points[i]}
+						{@const cp = journey.change_points[i]}
+						{@const c = cp.recommended}
+						{@const mood = seaState(c)}
+						{@const marker = changeMarker(c)}
+						<li class="change {mood}">
+							<span class="marker {marker}"><SeaIcon name={marker} size={26} /></span>
+							<div class="change-body">
+								<p class="wait">
+									<b>{t('waitShort', { t: duration(c.wait_minutes) })}</b>
+									{t('changeAt', { station: changeTitle(c) })}
+								</p>
+								<p class="sea-line">
+									{#if mood === 'stormy'}
+										<span class="badge tight">
+											<SeaIcon name="storm" size={20} />{t('seaStormy')}
+										</span>
+										{t('tightHint')}
+									{:else if mood === 'choppy'}
+										<span class="badge choppy">
+											<SeaIcon name="choppy" size={20} />{t('seaChoppy')}
+										</span>
+										{t('seaChoppyHint')}
+									{:else}
+										<span class="badge calm"><SeaIcon name="calm" size={20} />{t('seaCalm')}</span>
+										{t('seaCalmHint')}
+									{/if}
+								</p>
+								{#if marker === 'harbour'}
+									<p>
+										<span class="badge plain">
+											<SeaIcon name="harbour" size={20} />{t('harbour')}
+										</span>
+									</p>
+								{/if}
+								{#if c.cross_station}
+									<p>
+										<span class="badge cross">
+											<SeaIcon name="ferry" size={20} />{t('crossStation')}
+										</span>
+										{t('crossStationHint', {
+											a: name(c.alight_at.code),
+											b: name(c.board_at.code),
+											t: duration(c.transfer_minutes)
+										})}
+									</p>
+									{#if !c.transfer_checked}<p class="muted">{t('transferUnchecked')}</p>{/if}
+								{/if}
+								{#if cp.alternatives.length}
+									<details class="alts">
+										<summary>{t('alsoChangeAt')} ({cp.alternatives.length})</summary>
+										<ul>
+											{#each cp.alternatives as a, k (k)}
+												<li>
+													<b>{changeTitle(a)}</b>:
+													<span class="time">{clock(a.arrival)}–{clock(a.departure)}</span>,
+													{t('waitShort', { t: duration(a.wait_minutes) })}
+													{#if a.tight}<span class="badge tight">{t('tight')}</span>{/if}
+												</li>
+											{/each}
+										</ul>
+									</details>
+								{/if}
+							</div>
+						</li>
+					{/if}
+				{/each}
+			</ol>
 
-	<div class="mapbox panel">
-		<JourneyMap {journey} />
+			{#if prefs.online && session.status === 'ready' && unchecked && !checking && journey.seat_check !== 'none'}
+				<button type="button" class="btn primary check" onclick={() => session.checkSeats(journey)}>
+					{t('checkSeats')}
+				</button>
+			{/if}
+		</div>
 	</div>
 {/if}
 
 <style>
+	.journey {
+		display: grid;
+		gap: 1rem;
+	}
+	@media (min-width: 64rem) {
+		.journey {
+			grid-template-columns: minmax(20rem, 30vw) 1fr;
+			gap: var(--gutter);
+			align-items: start;
+		}
+		.rail {
+			position: sticky;
+			top: 0.75rem;
+		}
+	}
+	.rail {
+		display: grid;
+		gap: 1rem;
+	}
 	.back {
 		display: inline-flex;
 		padding: 0 0.9rem;
-		border-radius: 999px;
+		border-radius: 10px;
+		margin: 0.4rem 0 0;
 	}
 	.back a {
 		display: inline-flex;
@@ -229,15 +262,28 @@
 		font-weight: 600;
 	}
 	.head {
-		margin-top: 0.75rem;
-		padding: 0.95rem 1rem 1rem;
+		padding: 1.1rem 1.2rem 1.2rem;
 	}
 	h1 {
-		font-size: var(--step-1);
-		line-height: 1.25;
+		font-size: var(--step-2);
+		font-weight: 800;
+		line-height: 1.15;
+		letter-spacing: -0.015em;
 	}
 	h1 .time {
-		font-size: var(--step-2);
+		font-size: clamp(2.4rem, 4vw, 3.6rem);
+		line-height: 1;
+	}
+	.nm {
+		display: block;
+	}
+	.dash {
+		display: block;
+		width: 2.4rem;
+		height: 3px;
+		margin: 0.7rem 0;
+		border-radius: 2px;
+		background: var(--board);
 	}
 	sup {
 		font-size: 0.7rem;
@@ -262,12 +308,12 @@
 		margin: 1rem 0 0;
 		padding: 0.9rem 0.85rem 0.9rem 0.4rem;
 
-		--line-x: calc(5.3rem - 4px);
+		--line-x: calc(6.3rem - 4px);
 	}
 	.timeline > li {
 		position: relative;
 		display: grid;
-		grid-template-columns: 4.2rem 1fr;
+		grid-template-columns: 5.2rem 1fr;
 		white-space: normal;
 		column-gap: 2.2rem;
 	}
@@ -307,9 +353,8 @@
 		width: 30px;
 		height: 30px;
 		border-radius: 50%;
-		background: var(--surface);
-		color: var(--coach-deep);
-		box-shadow: 0 2px 6px rgb(2 26 44 / 0.25);
+		background: var(--slab-2);
+		color: var(--aqua);
 		z-index: 1;
 	}
 	:global(html[data-motion='full']) .boat :global(svg) {
@@ -334,7 +379,7 @@
 		height: 18px;
 		border-radius: 5px;
 		background: linear-gradient(180deg, #b07a3c, #7a5426);
-		border: 2.5px solid var(--surface);
+		border: 2.5px solid var(--slab);
 		box-shadow: 0 0 0 1.5px #5b3d17;
 	}
 	.stop.first::before {
@@ -371,8 +416,7 @@
 		width: 34px;
 		height: 34px;
 		border-radius: 50%;
-		background: var(--surface);
-		box-shadow: 0 2px 6px rgb(2 26 44 / 0.25);
+		background: var(--slab-2);
 		z-index: 1;
 	}
 	.marker.storm {
@@ -395,8 +439,8 @@
 		}
 	}
 	.clock {
-		font-weight: 700;
-		font-size: var(--step-1);
+		font-weight: 800;
+		font-size: var(--step-2);
 		text-align: right;
 	}
 	.station b {
@@ -424,8 +468,9 @@
 		padding: 0 0.4rem;
 		margin-right: 0.2rem;
 		border-radius: 4px;
-		background: var(--coach);
-		color: #fff;
+		background: var(--aqua);
+		color: #04202f;
+		font-weight: 800;
 		letter-spacing: 0.03em;
 	}
 	.meta,
@@ -449,16 +494,16 @@
 	.change-body {
 		padding: 0.8rem 0.85rem 0.9rem;
 		margin: 0.5rem 0;
-		background: linear-gradient(180deg, #eaf6fb, #f6fbfd);
-		border: 1.5px solid #bcdbe8;
+		background: rgb(127 227 238 / 0.08);
+		border: 1.5px solid rgb(127 227 238 / 0.3);
 		border-radius: 14px;
 	}
 	.change.choppy .change-body {
-		background: linear-gradient(180deg, #fff5e0, #fffaf0);
-		border-color: #e9c98a;
+		background: rgb(255 211 122 / 0.1);
+		border-color: rgb(255 211 122 / 0.5);
 	}
 	.change.stormy .change-body {
-		background: linear-gradient(180deg, #fde9e7, #fff6f5);
+		background: rgb(255 157 148 / 0.12);
 		border-color: var(--signal);
 	}
 	.sea-line {

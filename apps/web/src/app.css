@@ -1,11 +1,24 @@
-/* RailSahiyog design tokens. Colours from the railway itself: ICF coach blue,
- * the yellow station nameboard with black lettering, signal red. */
+/* RailSahiyog design tokens.
+ *
+ * The world: a water column seen edge to edge. Light comes from the hour of
+ * the sky (dawn, noon, dusk, night). Everything the traveller reads sits on a
+ * dark slab of deep water; the one bright thing is the yellow of a station
+ * nameboard, used only for the action you take next. A journey with more
+ * changes sits deeper, so its card is darker. */
 :root {
-	/* Text and panels: solid enough to read on a bright phone screen outdoors. */
-	--panel: rgb(255 255 255 / 0.95);
+	/* Slabs: dark enough that white text reads on a bright phone outdoors. */
+	--slab: #06283b;
+	--slab-2: #0b3a54;
+	--slab-edge: rgb(160 230 240 / 0.22);
+	--on-slab: #eaf8fb;
+	--on-slab-2: #a9cdd9;
+	--aqua: #7fe3ee;
+
+	/* Light-ground tokens (cards at the surface, plain pages). */
+	--panel: var(--slab);
 	--surface: #ffffff;
 	--paper: #eef6f9;
-	--panel-edge: rgb(255 255 255 / 0.7);
+	--panel-edge: var(--slab-edge);
 	--ink: #0b2239;
 	--ink-2: #3d5569;
 	--line: #cfdde6;
@@ -13,20 +26,17 @@
 	--coach-deep: #07506f;
 	--coach-wash: #e1f3f9;
 	--board: #ffd23f;
-	--board-edge: #0b2239;
+	--board-ink: #0b1c2c;
 	--signal: #b3261e;
 	--signal-wash: #fde8e6;
 	--go: #17663a;
 	--go-wash: #e2f4e8;
 	--amber: #7d5200;
 	--amber-wash: #fdf0d2;
-	--focus: #0b2239;
-	--wood-1: #e9cf9f;
-	--wood-2: #d9b77b;
-	--wood-ink: #3b2408;
+	--focus: #ffd23f;
 
 	/* The sea (noon by default; html[data-sea] switches it). */
-	--waterline: clamp(12rem, 28vh, 16rem);
+	--waterline: clamp(10rem, 24vh, 15rem);
 	--sky-1: #8fe3f4;
 	--sky-2: #e3fbff;
 	--sun: #fff3c4;
@@ -41,17 +51,26 @@
 	--sand-1: #e6cf9c;
 	--sand-2: #c9a868;
 
+	/* Depth: a journey with more changes sits deeper, so its card is darker. */
+	--d0: #e2f8f5;
+	--d1: #94dbe2;
+	--d2: #1c7396;
+	--d3: #0f4d70;
+	--d4: #082e47;
+
 	--font: 'Mukta', system-ui, 'Noto Sans Devanagari', 'Nirmala UI', sans-serif;
 	--step--1: 0.875rem;
 	--step-0: 1rem;
 	--step-1: 1.25rem;
 	--step-2: 1.563rem;
 	--step-3: 1.953rem;
-	--radius-board: 18px;
-	--radius: 16px;
+	--step-4: clamp(2.6rem, 6.2vw, 5.6rem);
+	--radius: 14px;
+	--gutter: clamp(1rem, 3.2vw, 3rem);
 	--space: 1rem;
+	--ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 
-	color-scheme: light;
+	color-scheme: dark;
 	font-family: var(--font);
 	font-size: 100%;
 	line-height: 1.45;
@@ -61,6 +80,8 @@
 }
 
 html[data-sea='dawn'] {
+	--slab: #1f2c4d;
+	--slab-2: #2c3b63;
 	--sky-1: #f4b2c6;
 	--sky-2: #fde5d6;
 	--sun: #ffd7a3;
@@ -73,6 +94,8 @@ html[data-sea='dawn'] {
 	--on-sky-soft: rgb(255 255 255 / 0.5);
 }
 html[data-sea='dusk'] {
+	--slab: #151c3d;
+	--slab-2: #232c58;
 	--sky-1: #1d2b57;
 	--sky-2: #f0955a;
 	--sun: #ffc07a;
@@ -85,6 +108,8 @@ html[data-sea='dusk'] {
 	--on-sky-soft: rgb(11 34 57 / 0.45);
 }
 html[data-sea='night'] {
+	--slab: #060f26;
+	--slab-2: #0d1b3d;
 	--sky-1: #020817;
 	--sky-2: #0e2350;
 	--water-1: #15365f;
@@ -147,6 +172,11 @@ a {
 	text-underline-offset: 0.15em;
 }
 
+::selection {
+	background: var(--board);
+	color: var(--board-ink);
+}
+
 :focus-visible {
 	outline: 3px solid var(--focus);
 	outline-offset: 2px;
@@ -169,7 +199,30 @@ a {
 	font-feature-settings: 'tnum';
 }
 
-/* Buttons */
+/* Anything on a slab reads light-on-dark. Children keep using --ink, --line,
+ * --coach and friends; inside a slab those mean the dark-ground values. */
+.panel,
+.slab {
+	--ink: var(--on-slab);
+	--ink-2: var(--on-slab-2);
+	--line: rgb(160 230 240 / 0.22);
+	--surface: rgb(255 255 255 / 0.07);
+	--paper: rgb(255 255 255 / 0.06);
+	--coach: var(--aqua);
+	--coach-deep: #bdf1f6;
+	--coach-wash: rgb(127 227 238 / 0.14);
+	--signal: #ff9d94;
+	--signal-wash: rgb(255 157 148 / 0.16);
+	--go: #86e3a8;
+	--go-wash: rgb(134 227 168 / 0.15);
+	--amber: #ffd37a;
+	--amber-wash: rgb(255 211 122 / 0.15);
+	--focus: var(--board);
+	color: var(--ink);
+	color-scheme: dark;
+}
+
+/* Buttons: plain, pressable, 44px at least. */
 .btn {
 	display: inline-flex;
 	align-items: center;
@@ -177,25 +230,38 @@ a {
 	gap: 0.4rem;
 	min-height: 44px;
 	padding: 0.5rem 1.1rem;
-	border: 2px solid var(--coach);
-	border-radius: var(--radius);
+	border: 1.5px solid var(--coach);
+	border-radius: 10px;
 	background: var(--surface);
 	color: var(--coach);
 	font-weight: 700;
 	cursor: pointer;
 	text-decoration: none;
+	transition:
+		transform 140ms var(--ease-out),
+		background-color 140ms ease;
 }
+.btn:active {
+	transform: scale(0.97);
+}
+/* The yellow board: the one thing to press next. */
 .btn.primary {
-	background: var(--coach);
-	color: #fff;
-}
-.btn.primary:hover {
-	background: var(--coach-deep);
-	border-color: var(--coach-deep);
+	background: var(--board);
+	border-color: var(--board);
+	color: var(--board-ink);
 }
 .btn:disabled {
 	opacity: 0.6;
 	cursor: progress;
+}
+@media (hover: hover) and (pointer: fine) {
+	.btn:hover {
+		background: var(--coach-wash);
+	}
+	.btn.primary:hover {
+		background: #ffe07a;
+		border-color: #ffe07a;
+	}
 }
 
 /* Badges: words first, colour second. */
@@ -237,45 +303,26 @@ a {
 .notice {
 	padding: 0.7rem 0.9rem;
 	border-radius: var(--radius);
-	border-left: 4px solid var(--amber);
-	background: var(--amber-wash);
-	color: var(--ink);
+	border: 1.5px solid var(--amber);
+	background: var(--slab);
+	color: var(--on-slab);
 }
 
-/* Glass panel floating on the water; text always on near-solid white. */
+/* A slab of deep water carrying text. Solid, not glass: it has to read in sun. */
 .panel {
-	background: var(--panel);
-	border: 1px solid var(--panel-edge);
+	background: var(--slab);
+	border: 1px solid var(--slab-edge);
 	border-radius: var(--radius);
-	box-shadow:
-		0 1px 0 rgb(255 255 255 / 0.9) inset,
-		0 12px 30px -12px rgb(2 26 44 / 0.45);
-}
-html[data-motion='full'] .panel {
-	backdrop-filter: blur(8px) saturate(1.3);
+	box-shadow: 0 18px 40px -22px rgb(0 0 0 / 0.7);
 }
 
-/* Driftwood: a washed-up plank for notes such as "sample data". */
+/* A plain note on the water, e.g. "sample data". */
 .driftwood {
-	position: relative;
-	padding: 0.75rem 1.1rem 0.8rem 1.6rem;
-	color: var(--wood-ink);
-	border-radius: 22px 8px 26px 10px / 10px 22px 8px 24px;
-	background:
-		radial-gradient(circle at 0.65rem 50%, #6b4a1f 0 3px, transparent 4px),
-		radial-gradient(circle at calc(100% - 0.65rem) 50%, #6b4a1f 0 3px, transparent 4px),
-		repeating-linear-gradient(
-			178deg,
-			rgb(120 80 30 / 0.13) 0 2px,
-			transparent 2px 9px,
-			rgb(120 80 30 / 0.08) 9px 10px,
-			transparent 10px 17px
-		),
-		linear-gradient(180deg, var(--wood-1), var(--wood-2));
-	box-shadow:
-		0 2px 0 rgb(255 255 255 / 0.4) inset,
-		0 10px 20px -10px rgb(2 26 44 / 0.6);
-	transform: rotate(-0.6deg);
+	padding: 0.55rem 0.9rem;
+	border: 1.5px dashed var(--amber);
+	border-radius: 10px;
+	background: var(--slab);
+	color: var(--amber);
 	font-weight: 600;
 }
 
@@ -295,7 +342,7 @@ html[data-motion='full'] .panel {
 	height: 12px;
 	margin: -6px 0 0 -6px;
 	border-radius: 50%;
-	border: 2px solid rgb(11 110 153 / 0.55);
+	border: 2px solid rgb(127 227 238 / 0.7);
 	pointer-events: none;
 	animation: ripple-out 0.7s ease-out forwards;
 }
