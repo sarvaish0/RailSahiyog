@@ -33,15 +33,25 @@ class Settings(BaseSettings):
     seat_provider: Literal["mock", "indianrailapi", "railradar"] = "mock"
     # Used when the primary fails or its budget is spent; needs its own key.
     seat_fallback: Literal["none", "railradar"] = "railradar"
-    # memory is fine for one API worker; the server uses redis.
-    seat_store: Literal["memory", "redis"] = "memory"
+    # memory forgets the request count on restart; file keeps it (one worker,
+    # no Redis needed); the server uses redis.
+    seat_store: Literal["memory", "file", "redis"] = "memory"
+    seat_store_path: Path = Path(".seat-store.json")
 
     indianrailapi_key: SecretStr | None = None
-    indianrailapi_base_url: str = "https://indianrailapi.com"
+    indianrailapi_base_url: str = "https://api.indianrailapi.com"
     indianrailapi_daily_limit: int = 500  # Standard plan
     railradar_key: SecretStr | None = None
     railradar_base_url: str = "https://api.railradar.in"
-    railradar_monthly_limit: int = 500  # Free plan
+    # Free plan: 500 a month. RailSahiyog spends at most the monthly limit
+    # below and leaves the rest of the plan as a margin, also against
+    # RailRadar's own count; plus at most the daily limit on any one IST day.
+    railradar_plan_limit: int = 500
+    railradar_monthly_limit: int = 400
+    railradar_daily_limit: int = 20
+    # The fallback answers only the "Check seats" button unless this is on.
+    seat_fallback_on_auto: bool = False
+    seat_fallback_min_ttl_seconds: int = 6 * 3600
     mock_daily_limit: int = 500
     mock_latency_ms: int = 300
 
@@ -53,6 +63,10 @@ class Settings(BaseSettings):
     seat_retries: int = 2
     seat_timeout_seconds: float = 10.0
     seat_booking_window_days: int = 60
+    # Cache lifetimes (RESEARCH.md 9.6); raise them when the plan is small.
+    seat_ttl_far_seconds: int = 2 * 3600
+    seat_ttl_week_seconds: int = 20 * 60
+    seat_ttl_tatkal_seconds: int = 3 * 60
 
 
 @lru_cache

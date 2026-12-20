@@ -1,8 +1,11 @@
 """Key-value store for the seat cache and the request budget: Redis in
 production (DECISIONS.md R2-Q6), in memory for development and tests."""
 
+import json
+import os
 import time
 from collections.abc import Callable
+from pathlib import Path
 from typing import Protocol
 
 
@@ -52,6 +55,35 @@ class MemoryStore:
 
     async def aclose(self) -> None:
         return None
+
+
+class FileStore(MemoryStore):
+    """Memory store saved to a JSON file after each change, so the request
+    budget survives restarts on a machine with no Redis. One process only."""
+
+    def __init__(self, path: Path, clock: Callable[[], float] = time.time) -> None:
+        super().__init__(clock)
+        self._path = path
+        try:
+            raw = json.loads(path.read_text(encoding="utf-8"))
+            now = clock()
+            self._data = {k: (str(v), float(e)) for k, (v, e) in raw.items() if float(e) > now}
+        except OSError, ValueError, TypeError:
+            self._data = {}
+
+    def _save(self) -> None:
+        tmp = self._path.with_suffix(self._path.suffix + ".tmp")
+        tmp.write_text(json.dumps(self._data), encoding="utf-8")
+        os.replace(tmp, self._path)
+
+    async def set(self, key: str, value: str, ttl_seconds: int) -> None:
+        await super().set(key, value, ttl_seconds)
+        self._save()
+
+    async def incr(self, key: str, by: int, ttl_seconds: int) -> int:
+        value = await super().incr(key, by, ttl_seconds)
+        self._save()
+        return value
 
 
 class RedisStore:

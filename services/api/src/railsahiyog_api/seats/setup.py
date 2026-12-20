@@ -11,7 +11,7 @@ from railsahiyog_api.seats.providers import (
     SeatProvider,
 )
 from railsahiyog_api.seats.service import ProviderSlot, SeatConfig, SeatService
-from railsahiyog_api.seats.store import MemoryStore, RedisStore, Store
+from railsahiyog_api.seats.store import FileStore, MemoryStore, RedisStore, Store
 
 log = logging.getLogger(__name__)
 
@@ -23,6 +23,8 @@ class SeatSetupError(RuntimeError):
 async def make_store(settings: Settings) -> Store:
     if settings.seat_store == "memory":
         return MemoryStore()
+    if settings.seat_store == "file":
+        return FileStore(settings.seat_store_path)
     store = RedisStore(settings.redis_url)
     try:
         await store.ping()
@@ -35,18 +37,25 @@ async def make_store(settings: Settings) -> Store:
     return store
 
 
+def railradar_budgets(settings: Settings, store: Store) -> tuple[Budget, Budget]:
+    """RailRadar's monthly cap (with the plan's margin kept back) and daily cap."""
+    reserve = max(0, settings.railradar_plan_limit - settings.railradar_monthly_limit)
+    monthly = Budget(store, "railradar", settings.railradar_monthly_limit, "month", reserve=reserve)
+    return monthly, Budget(store, "railradar", settings.railradar_daily_limit, "day")
+
+
 def make_slots(settings: Settings, store: Store) -> list[ProviderSlot]:
     timeout = settings.seat_timeout_seconds
     slots: list[ProviderSlot] = []
 
-    def railradar() -> ProviderSlot | None:
+    def railradar(fallback: bool) -> ProviderSlot | None:
         if settings.railradar_key is None:
             return None
         provider = RailRadarProvider(
             settings.railradar_key.get_secret_value(), settings.railradar_base_url, timeout
         )
-        budget = Budget(store, provider.name, settings.railradar_monthly_limit, "month")
-        return ProviderSlot(provider, budget)
+        monthly, daily = railradar_budgets(settings, store)
+        return ProviderSlot(provider, monthly, fallback=fallback, daily=daily)
 
     missing = None
     if settings.seat_provider == "indianrailapi":
@@ -60,7 +69,7 @@ def make_slots(settings: Settings, store: Store) -> list[ProviderSlot]:
             )
             slots.append(ProviderSlot(p, Budget(store, p.name, settings.indianrailapi_daily_limit)))
     elif settings.seat_provider == "railradar":
-        slot = railradar()
+        slot = railradar(fallback=False)
         if slot is None:
             missing = "RAILSAHIYOG_RAILRADAR_KEY"
         else:
@@ -70,7 +79,7 @@ def make_slots(settings: Settings, store: Store) -> list[ProviderSlot]:
             raise SeatSetupError(f"seat provider {settings.seat_provider} needs {missing}")
         log.warning("%s is not set; seat checks use sample (mock) data", missing)
     if slots and settings.seat_fallback == "railradar" and slots[0].provider.name != "railradar":
-        slot = railradar()
+        slot = railradar(fallback=True)
         if slot is not None:
             slots.append(slot)
     if not slots:
@@ -87,6 +96,11 @@ async def make_seat_service(settings: Settings) -> SeatService:
         low_remaining=settings.seat_low_remaining,
         concurrency=settings.seat_concurrency,
         retries=settings.seat_retries,
+        ttl_far_seconds=settings.seat_ttl_far_seconds,
+        ttl_week_seconds=settings.seat_ttl_week_seconds,
+        ttl_tatkal_seconds=settings.seat_ttl_tatkal_seconds,
+        fallback_on_auto=settings.seat_fallback_on_auto,
+        fallback_min_ttl_seconds=settings.seat_fallback_min_ttl_seconds,
     )
     return SeatService(
         make_slots(settings, store), store, config, configured_provider=settings.seat_provider
