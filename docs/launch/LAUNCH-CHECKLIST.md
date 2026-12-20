@@ -1,0 +1,21 @@
+# What remains before public launch
+
+Status as of 18 Dec 2026. Stages 1 to 3 are built and committed. The two permission emails have been sent. Map tiles and the deploy are prepared in the repository (docs/launch/MAP-TILES.md, deploy/README.md) but nothing is bought or live yet.
+
+| # | Item | Status | What to do | Blocks launch? |
+|---|---|---|---|---|
+| 1 | Map tiles in the production build | Geoapify chosen and wired in; key not created yet | Create the Geoapify key, restrict it to the app domain, set `PUBLIC_MAP_TILE_URL`, `PUBLIC_MAP_ATTRIBUTION` and `RELEASE_BUILD=1` on Cloudflare Pages (MAP-TILES.md). The release build now fails if the map settings are missing. | Yes |
+| 2 | Server, HTTPS, deploy secrets | Runbook and Compose stack (Caddy HTTPS, Redis with append-only file) ready; nothing bought | Follow deploy/README.md: Lightsail US$12 Mumbai bundle, domain, Cloudflare Pages, five GitHub secrets. | Yes |
+| 3 | GTFS feed licence (feed author) | Email sent; waiting for a reply | Record the reply in DECISIONS.md. No reply in ~2 weeks: apply the R2-Q2 fallback (facts only, drop the author's shapes) and get a short legal opinion. | Yes |
+| 4 | Seat provider consent (indianrailapi.com) | Email sent; waiting for a reply | Its terms allow educational, non-commercial use only and require prior consent. Get it in writing before switching the server off the mock provider. If refused, use RailRadar (labelled as a forecast). | Yes, for live seat checks |
+| 5 | Seat feed | Mock provider everywhere (deploy/.env.example now defaults to mock) | Keep `RAILSAHIYOG_SEAT_PROVIDER=mock` until row 4 is settled. Uncommitted changes in `services/api/.../seats/` add a 50-requests-a-day plan and a new base URL (`api.indianrailapi.com`); check against the provider's docs which plan includes seat checks. Redis now keeps an append-only file, so the day's request count survives restarts. Leave unused key lines commented out in `deploy/.env`: an empty value counts as a key that is set. | Not if launching on mock |
+| 6 | Timetable freshness | Feed is from 30 Aug 2026; 5 of 44 checked trains differ from NTES | See `golden-routes-official-check.md`. Add the manual update table or a fresher feed, and show "Timetable as of <date>. Check NTES before you travel." on results. | Yes (users will act on wrong times) |
+| 7 | Privacy notice | Not in the app | Add a short page linked from the footer, in English and Hindi: no login; settings and recent searches stay on the device; the server logs search pairs and dates only; IP addresses kept only short term for abuse protection, and for how long; third parties that see a request (map tile provider, CDN, seat provider, error tracker); a contact for questions and erasure requests (DPDP Rules, 90 days). | Yes |
+| 8 | Error tracking | Not wired | Add Sentry's free tier or self-hosted GlitchTip to the API and the web app, with IP addresses and request bodies scrubbed (`send_default_pii=False`). Alerts to Zenxi's email. Name it in the privacy notice. | Strongly recommended |
+| 9 | Analytics | Not wired | R3-Q8 chose cookie-free Umami or Plausible. Self-hosted Umami needs Postgres, which is tight on the 2 GB server; use a hosted plan or a second small instance. Track page views and search counts only. | No |
+| 10 | Golden set size | 22 of the 30 to 50 cases planned (R3-Q9) | Add 8+ cases, including some checked by a person against NTES. | No |
+| 11 | Hindi names coverage | Not measured (R2-Q9) | Measure at the next timetable build; English fallback is in place. | No |
+| 12 | Accessibility | Target WCAG 2.2 AA (R4-Q5) | Run an automated check (axe or Lighthouse) and a screen-reader pass on search, results and journey pages. | Recommended |
+| 13 | India's borders on the map | OSM-based tiles show the de facto borders, not the Survey of India ones | See the risk section in MAP-TILES.md: keep border lines out of view, or move to an India-compliant tile source before a large launch. | Decide before a large launch |
+
+Already in place: the footer credits the feed author and says the app is not affiliated with Indian Railways or IRCTC and does no booking. Out of scope and staying out: ticketing, booking, live tracking, PNR and delay data.

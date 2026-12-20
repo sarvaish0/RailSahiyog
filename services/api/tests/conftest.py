@@ -17,6 +17,16 @@ from railsahiyog_api.timetable.gtfs import read_feed
 
 FIXTURE_GTFS = Path(__file__).parent / "fixtures" / "gtfs"
 
+# Tests never read services/api/.env: it may hold real provider keys, and a
+# test must never spend a request (RailRadar allows 500 a month).
+Settings.model_config["env_file"] = None
+
+
+@pytest.fixture(autouse=True)
+def _no_real_keys(monkeypatch: pytest.MonkeyPatch) -> None:
+    for var in ("RAILSAHIYOG_INDIANRAILAPI_KEY", "RAILSAHIYOG_RAILRADAR_KEY"):
+        monkeypatch.delenv(var, raising=False)
+
 
 @pytest.fixture(scope="session")
 def data_dir(tmp_path_factory: pytest.TempPathFactory) -> Path:

@@ -39,7 +39,12 @@ def test_primary_then_fallback() -> None:
     slots = make_slots(both, MemoryStore())
     assert [s.provider.name for s in slots] == ["indianrailapi", "railradar"]
     assert (slots[0].budget.limit, slots[0].budget.period) == (500, "day")
-    assert (slots[1].budget.limit, slots[1].budget.period) == (500, "month")
+    assert not slots[0].fallback and slots[1].fallback
+    # RailRadar: 400 of the plan's 500 a month, 100 kept back, 20 a day.
+    assert (slots[1].budget.limit, slots[1].budget.period) == (400, "month")
+    assert slots[1].budget.reserve == 100
+    assert slots[1].daily is not None
+    assert (slots[1].daily.limit, slots[1].daily.period) == (20, "day")
     no_fallback = both.model_copy(update={"seat_fallback": "none"})
     assert names(no_fallback) == ["indianrailapi"]
     only_primary = both.model_copy(update={"railradar_key": None})
@@ -88,3 +93,19 @@ async def test_redis_store() -> None:
     finally:
         await store._redis.delete("t:key", "t:n")
         await store.aclose()
+
+
+async def test_file_store_keeps_the_count_across_restarts(tmp_path: Path) -> None:
+    from railsahiyog_api.seats.store import FileStore
+
+    path = tmp_path / "store.json"
+    clock = [1000.0]
+    store = FileStore(path, clock=lambda: clock[0])
+    assert await store.incr("budget", 3, 60) == 3
+    await store.set("short", "x", 5)
+    clock[0] += 10
+    again = FileStore(path, clock=lambda: clock[0])
+    assert await again.incr("budget", 1, 60) == 4
+    assert await again.get("short") is None
+    clock[0] += 100
+    assert await FileStore(path, clock=lambda: clock[0]).get("budget") is None

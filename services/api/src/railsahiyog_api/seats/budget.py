@@ -1,9 +1,11 @@
 """Request budgets per provider (DECISIONS.md R3-Q3).
 
 indianrailapi.com Standard allows 500 requests a day; RailRadar's free plan
-500 a month. The count lives in the store, keyed by the day or month in India
-Standard Time, so it resets at midnight IST and is shared by every API worker
-when the store is Redis. When a provider reports its own remaining count, the
+500 a month, of which RailSahiyog spends at most 400 by default (`reserve`
+keeps the rest untouched, also against the provider's own count). The count
+lives in the store, keyed by the day or month in India Standard Time, so it
+resets at midnight IST and is shared by every API worker when the store is
+Redis. When a provider reports its own remaining count, the
 budget never shows more than that.
 """
 
@@ -25,11 +27,15 @@ class Budget:
         limit: int,
         period: Period = "day",
         now: Callable[[], datetime] = lambda: datetime.now(IST),
+        reserve: int = 0,
     ) -> None:
         self.store = store
         self.name = name
         self.limit = limit
         self.period = period
+        # Requests on the plan that are never spent: the provider's own
+        # remaining count is read as this much lower.
+        self.reserve = reserve
         self._now = now
 
     def _today(self) -> date:
@@ -62,10 +68,14 @@ class Budget:
             return False
         return True
 
+    async def release(self, calls: int = 1) -> None:
+        """Gives back requests that were taken but not spent."""
+        await self.store.incr(self._key(), -calls, self._ttl())
+
     async def observe_remaining(self, remaining: int) -> None:
         """Lines the count up with the provider's own figure, if it is lower."""
         used = await self.used()
-        floor = self.limit - remaining
+        floor = self.limit - max(0, remaining - self.reserve)
         if floor > used:
             await self.store.incr(self._key(), floor - used, self._ttl())
 

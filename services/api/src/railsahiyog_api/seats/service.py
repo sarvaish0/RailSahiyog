@@ -6,7 +6,9 @@ For a list of legs, in priority order, it:
 - deduplicates legs, serves the cache (TTL shorter as the journey nears),
   and makes one upstream call for concurrent asks of the same leg;
 - calls providers in order (primary, then fallback), each within its own
-  request budget, with a concurrency limit and retries with backoff;
+  request budget, with a concurrency limit and retries with backoff; a
+  fallback (RailRadar) is asked only when the primary gives no answer, only
+  from the "Check seats" button, once, and its answer is cached longer;
 - yields each leg's result as soon as it is known, for streaming.
 """
 
@@ -20,7 +22,12 @@ from typing import Literal
 
 from railsahiyog_api.seats.budget import IST, Budget
 from railsahiyog_api.seats.classes import classes_for, preferred_for
-from railsahiyog_api.seats.providers import ProviderError, QuotaExceeded, SeatProvider
+from railsahiyog_api.seats.providers import (
+    ProviderError,
+    ProviderUnavailable,
+    QuotaExceeded,
+    SeatProvider,
+)
 from railsahiyog_api.seats.store import Store
 from railsahiyog_api.seats.types import LegToCheck, SeatRequest, SeatResult, has_seats
 
@@ -44,12 +51,39 @@ class SeatConfig:
     ttl_far_seconds: int = 2 * 3600  # more than 7 days away
     ttl_week_seconds: int = 20 * 60  # 2 to 7 days away
     ttl_tatkal_seconds: int = 3 * 60  # today or tomorrow (Tatkal window)
+    # A provider that says its seat feed is down is not asked again for this long.
+    unavailable_pause_seconds: int = 3600
+    # Fallback providers (RailRadar, 500 requests a month) answer only the
+    # "Check seats" button, never automatic card checks, unless this is on.
+    fallback_on_auto: bool = False
+    # A fallback answer is kept in the cache at least this long.
+    fallback_min_ttl_seconds: int = 6 * 3600
 
 
 @dataclass
 class ProviderSlot:
     provider: SeatProvider
     budget: Budget
+    # A backup asked only when the providers before it give no answer: never
+    # retried, and skipped on automatic checks (SeatConfig.fallback_on_auto).
+    fallback: bool = False
+    # Optional second cap, per IST day, so one busy day cannot spend a
+    # monthly budget.
+    daily: Budget | None = None
+
+    async def remaining(self) -> int:
+        left = await self.budget.remaining()
+        if self.daily is not None:
+            left = min(left, await self.daily.remaining())
+        return left
+
+    async def take(self, calls: int) -> bool:
+        if not await self.budget.take(calls):
+            return False
+        if self.daily is not None and not await self.daily.take(calls):
+            await self.budget.release(calls)
+            return False
+        return True
 
 
 @dataclass
@@ -129,8 +163,17 @@ class SeatService:
 
     # -- budget ------------------------------------------------------------
 
+    def _pause_key(self, slot: ProviderSlot) -> str:
+        return f"seatpause:{slot.provider.name}"
+
+    async def paused(self, slot: ProviderSlot) -> bool:
+        return await self.store.get(self._pause_key(slot)) is not None
+
     async def auto_allowed(self) -> bool:
-        """Automatic checks for the top cards, unless the budget runs low (R3-Q3)."""
+        """Automatic checks for the top cards, unless the budget runs low (R3-Q3)
+        or the primary provider's seat feed is down."""
+        if await self.paused(self.primary):
+            return False
         return await self.primary.budget.remaining() > self.config.low_remaining
 
     async def status(self) -> dict[str, object]:
@@ -143,6 +186,10 @@ class SeatService:
                     "period": slot.budget.period,
                     "limit": slot.budget.limit,
                     "remaining": await slot.budget.remaining(),
+                    "daily_limit": slot.daily.limit if slot.daily else None,
+                    "daily_remaining": await slot.daily.remaining() if slot.daily else None,
+                    "fallback": slot.fallback,
+                    "paused": await self.paused(slot),
                 }
             )
         return {
@@ -204,7 +251,9 @@ class SeatService:
         if not pending:
             return
         spend = _Spend(max_calls)
-        tasks = [asyncio.ensure_future(self._check(leg, preferred, spend)) for leg in pending]
+        tasks = [
+            asyncio.ensure_future(self._check(leg, preferred, spend, auto=True)) for leg in pending
+        ]
         try:
             for next_done in asyncio.as_completed(tasks):
                 yield await next_done
@@ -217,9 +266,11 @@ class SeatService:
         quick = self._quick(leg, preferred)
         if quick is not None:
             return quick
-        return await self._check(leg, preferred, _Spend(None))
+        return await self._check(leg, preferred, _Spend(None), auto=False)
 
-    async def _check(self, leg: LegToCheck, preferred: str, spend: _Spend) -> SeatResult:
+    async def _check(
+        self, leg: LegToCheck, preferred: str, spend: _Spend, *, auto: bool
+    ) -> SeatResult:
         cache_req = self._request(leg, preferred, self.primary.provider)
         cache_key = f"{cache_req.cache_key}:{preferred}"
         cached = await self.store.get(cache_key)
@@ -227,16 +278,21 @@ class SeatService:
             result = SeatResult.model_validate_json(cached)
             return result.model_copy(update={"cached": True, "leg": leg.key})
         state = self._state()
-        running = state.inflight.get(cache_key)
+        # Automatic checks and the button may reach different providers, so
+        # they do not share an in-flight call.
+        flight_key = f"{cache_key}:{'auto' if auto else 'button'}"
+        running = state.inflight.get(flight_key)
         if running is not None:
             return (await asyncio.shield(running)).model_copy(update={"leg": leg.key})
         future: asyncio.Future[SeatResult] = asyncio.get_running_loop().create_future()
-        state.inflight[cache_key] = future
+        state.inflight[flight_key] = future
         try:
             async with state.semaphore:
-                result = await self._call(leg, preferred, spend)
+                result = await self._call(leg, preferred, spend, auto)
             if result.status == "checked":
                 ttl = self._ttl(cache_req.journey_date)
+                if self._is_fallback(result.provider):
+                    ttl = max(ttl, self.config.fallback_min_ttl_seconds)
                 await self.store.set(cache_key, result.model_dump_json(), ttl)
             future.set_result(result)
             return result
@@ -245,28 +301,55 @@ class SeatService:
             future.exception()  # Mark retrieved, for waiters that went away.
             raise
         finally:
-            del state.inflight[cache_key]
+            del state.inflight[flight_key]
 
-    async def _call(self, leg: LegToCheck, preferred: str, spend: _Spend) -> SeatResult:
+    def _is_fallback(self, provider: str | None) -> bool:
+        return any(s.fallback and s.provider.name == provider for s in self.slots)
+
+    async def _call(self, leg: LegToCheck, preferred: str, spend: _Spend, auto: bool) -> SeatResult:
         preferred_here = preferred_for(leg.category, preferred)
         base = SeatResult(leg=leg.key, status="error", preferred_class=preferred_here)
+        not_checked = base.model_copy(
+            update={
+                "status": "not_checked",
+                "message": "Not checked automatically; tap Check seats",
+            }
+        )
         out_of_budget = True
+        unavailable = False
+        # A fallback left out of an automatic check that could still answer.
+        button_could_answer = False
         for slot in self.slots:
+            if await self.paused(slot):
+                unavailable = True
+                continue
+            if slot.fallback and auto and not self.config.fallback_on_auto:
+                if await slot.remaining() > 0:
+                    button_could_answer = True
+                continue
             req = self._request(leg, preferred, slot.provider)
             calls = len(req.classes) if not slot.provider.all_classes else 1
-            for attempt in range(self.config.retries + 1):
+            retries = 0 if slot.fallback else self.config.retries
+            for attempt in range(retries + 1):
                 if not spend.take(calls):
-                    return base.model_copy(
-                        update={
-                            "status": "not_checked",
-                            "message": "Not checked automatically; tap Check seats",
-                        }
-                    )
-                if not await slot.budget.take(calls):
-                    break  # This provider's budget is used up: try the next.
+                    return not_checked
+                if not await slot.take(calls):
+                    # This provider's budget is used up: try the next. If none
+                    # answers, the last reason given is the budget.
+                    if attempt == 0:
+                        out_of_budget, unavailable = True, False
+                    break
                 out_of_budget = False
+                unavailable = False
                 try:
                     answer = await slot.provider.check(req)
+                except ProviderUnavailable as e:
+                    log.warning("%s seat feed unavailable, pausing: %s", slot.provider.name, e)
+                    await self.store.set(
+                        self._pause_key(slot), "1", self.config.unavailable_pause_seconds
+                    )
+                    unavailable = True
+                    break
                 except QuotaExceeded as e:
                     log.warning("%s quota exceeded: %s", slot.provider.name, e)
                     await slot.budget.exhaust()
@@ -276,7 +359,7 @@ class SeatService:
                 except ProviderError as e:
                     str(e)
                     log.warning("seat check %s via %s failed: %s", leg.key, slot.provider.name, e)
-                    if not e.retryable or attempt == self.config.retries:
+                    if not e.retryable or attempt == retries:
                         break
                     await asyncio.sleep(self.config.retry_base_seconds * 2**attempt)
                     continue
@@ -292,11 +375,17 @@ class SeatService:
                         "checked_at": self._now().astimezone(IST),
                     }
                 )
+        if button_could_answer:
+            return not_checked
+        if unavailable:
+            return base.model_copy(
+                update={"message": "Seat availability is not available right now"}
+            )
         if out_of_budget:
             return base.model_copy(
                 update={
                     "status": "budget_exhausted",
-                    "message": "Seat checks are used up for today; try again tomorrow",
+                    "message": "Seat checks are used up for now; try again later",
                 }
             )
         return base.model_copy(update={"message": "Seat check failed; try again"})

@@ -14,11 +14,12 @@ npm run size       # first-load JavaScript per page, fails over 200 KB gzipped
 
 ## Settings (build time)
 
-| Variable                 | Default                     | Use                                                                                                                          |
-| ------------------------ | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `PUBLIC_API_BASE_URL`    | `http://localhost:8000`     | The API. Its `RAILSAHIYOG_CORS_ORIGINS` must include this app's origin.                                                      |
-| `PUBLIC_MAP_TILE_URL`    | OpenStreetMap's tile server | Map tiles. **Set a hosted provider for production**: the OSM server is for light development use only (DECISIONS.md R1-Q11). |
-| `PUBLIC_MAP_ATTRIBUTION` | OpenStreetMap credit        | Credit line shown on the map, as the tile provider requires.                                                                 |
+| Variable                 | Default                     | Use                                                                                                                                                           |
+| ------------------------ | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PUBLIC_API_BASE_URL`    | `http://localhost:8000`     | The API. Its `RAILSAHIYOG_CORS_ORIGINS` must include this app's origin.                                                                                       |
+| `PUBLIC_MAP_TILE_URL`    | OpenStreetMap's tile server | Map tiles. Production uses Geoapify raster tiles with a domain-restricted key (`docs/launch/MAP-TILES.md`); the OSM server is for light development use only. |
+| `PUBLIC_MAP_ATTRIBUTION` | OpenStreetMap credit        | Credit line on the map, as the tile provider requires (Geoapify, OpenMapTiles and OpenStreetMap; see `.env.example`).                                         |
+| `RELEASE_BUILD`          | unset                       | Set to `1` on the release build: the build then fails if either map setting above is missing.                                                                 |
 
 ## How it is built
 

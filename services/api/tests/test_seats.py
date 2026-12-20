@@ -2,6 +2,7 @@
 retries and the provider parsers (no network: httpx.MockTransport)."""
 
 import asyncio
+import time
 from datetime import date, datetime, timedelta
 from typing import Any
 
@@ -16,6 +17,7 @@ from railsahiyog_api.seats.providers import (
     MockProvider,
     ProviderAnswer,
     ProviderError,
+    ProviderUnavailable,
     QuotaExceeded,
     RailRadarProvider,
 )
@@ -305,7 +307,7 @@ async def test_indianrailapi_url_and_parsing() -> None:
     p = IndianRailApiProvider(KEY, client=transport(handler))
     answer = await p.check(request())
     assert seen == [
-        "https://indianrailapi.com/api/v2/SeatAvailability/apikey/sk_test_123/TrainNumber/12951"
+        "https://api.indianrailapi.com/api/v2/SeatAvailability/apikey/sk_test_123/TrainNumber/12951"
         "/From/MMCT/To/NDLS/Date/20270120/Quota/GN/Class/3A"
     ]
     assert answer.classes[0].kind == "available" and answer.classes[0].count == 45
@@ -345,6 +347,41 @@ async def test_network_errors_never_show_the_key() -> None:
     assert KEY not in str(e.value) and e.value.retryable
 
 
+def railradar_body(*days: dict[str, Any]) -> dict[str, Any]:
+    """The documented seat answer (https://railradar.in/docs/seat-availability)."""
+    return {
+        "success": True,
+        "data": {
+            "trainNumber": "12951",
+            "trainName": "Mumbai Central - New Delhi Rajdhani Express",
+            "classCode": "3A",
+            "quotaCode": "GN",
+            "generatedAt": "2026-12-19T14:02:30+05:30",
+            "calendar": list(days),
+        },
+        "meta": {"traceId": "550e8400", "timestamp": "2026-12-19T14:02:30+05:30"},
+    }
+
+
+AVAILABLE_DAY = {
+    "date": "2027-01-20",
+    "rawDate": "20-01-2027",
+    "status": "AVAILABLE 12",
+    "statusCode": "AVAILABLE",
+    "isAvailable": True,
+    "availableSeats": 12,
+}
+WAITLIST_DAY = {
+    "date": "2027-01-21",
+    "rawDate": "21-01-2027",
+    "status": "WL 25/WL 12",
+    "statusCode": "WAITLIST",
+    "isAvailable": False,
+    "waitlistNumber": 12,
+    "waitlistType": "GNWL",
+}
+
+
 async def test_railradar_request_and_parsing() -> None:
     seen: list[httpx.Request] = []
 
@@ -352,29 +389,213 @@ async def test_railradar_request_and_parsing() -> None:
         seen.append(r)
         return httpx.Response(
             200,
-            json={
-                "success": True,
-                "data": {
-                    "classes": [
-                        {"class": "SL", "status": "AVL 9"},
-                        {"class": "3A", "status": "RAC 4"},
-                    ]
-                },
-                "meta": {},
-            },
+            json=railradar_body(AVAILABLE_DAY, WAITLIST_DAY),
+            headers={"X-RateLimit-Remaining-Month": "377", "X-RateLimit-Remaining-Min": "29"},
         )
 
     p = RailRadarProvider(KEY, client=transport(handler))
     answer = await p.check(request())
+    assert len(seen) == 1
     assert seen[0].url.path == "/v1/trains/12951/seats"
-    assert seen[0].url.params["date"] == "2027-01-20"
-    assert seen[0].headers["authorization"] == KEY
-    assert answer.classes[0].kind == "rac" and answer.classes[0].count == 4
+    assert dict(seen[0].url.params) == {
+        "source": "MMCT",
+        "destination": "NDLS",
+        "journeyDate": "2027-01-20",
+        "classCode": "3A",
+        "quotaCode": "GN",
+    }
+    assert seen[0].headers["authorization"] == f"Bearer {KEY}"
+    assert KEY not in str(seen[0].url)
+    c = answer.classes[0]
+    assert (c.class_code, c.kind, c.count, c.status) == ("3A", "available", 12, "AVAILABLE 12")
+    assert answer.remaining == 377  # the monthly count, not the per-minute one
     assert p.authoritative is False
 
 
-async def test_railradar_failure_envelope() -> None:
-    body = {"success": False, "error": {"message": "Monthly quota exceeded"}}
+async def test_railradar_picks_the_journey_date_from_the_calendar() -> None:
+    body = railradar_body(AVAILABLE_DAY, WAITLIST_DAY)
     p = RailRadarProvider(KEY, client=transport(lambda r: httpx.Response(200, json=body)))
-    with pytest.raises(QuotaExceeded):
+    req = SeatRequest("12951", "MMCT", "NDLS", date(2027, 1, 21), ("3A",))
+    c = (await p.check(req)).classes[0]
+    assert (c.kind, c.count) == ("waitlist", 12)
+    missing = SeatRequest("12951", "MMCT", "NDLS", date(2027, 1, 22), ("3A",))
+    with pytest.raises(ProviderError, match="no forecast"):
+        await p.check(missing)
+
+
+def railradar_error(status: int, code: str, month_left: str | None = None) -> Any:
+    headers = {"X-RateLimit-Remaining-Month": month_left} if month_left is not None else {}
+    body = {
+        "success": False,
+        "error": {"code": code, "message": "something"},
+        "meta": {"traceId": "c4b4"},
+    }
+    return lambda r: httpx.Response(status, json=body, headers=headers)
+
+
+@pytest.mark.parametrize(
+    ("status", "code", "month_left", "error", "retryable"),
+    [
+        (429, "TOO_MANY_REQUESTS", "0", QuotaExceeded, False),  # month used up
+        (429, "TOO_MANY_REQUESTS", "120", ProviderError, False),  # per-minute only
+        (401, "UNAUTHORIZED", None, ProviderUnavailable, False),  # bad key: pause
+        (403, "FORBIDDEN", None, ProviderUnavailable, False),
+        (404, "TRAIN_NOT_FOUND", "300", ProviderError, False),
+        (400, "INVALID_DATE", "300", ProviderError, False),
+        (503, "SERVICE_UNAVAILABLE", "300", ProviderError, True),
+        (500, "DB_SCHEMA_ERROR", "300", ProviderError, False),
+    ],
+)
+async def test_railradar_errors(
+    status: int, code: str, month_left: str | None, error: type[Exception], retryable: bool
+) -> None:
+    p = RailRadarProvider(KEY, client=transport(railradar_error(status, code, month_left)))
+    with pytest.raises(ProviderError) as e:
         await p.check(request())
+    assert type(e.value) is error
+    assert e.value.retryable is retryable
+    assert KEY not in str(e.value)
+
+
+async def test_railradar_train_not_running_is_an_answer() -> None:
+    p = RailRadarProvider(KEY, client=transport(railradar_error(422, "TRAIN_NOT_RUNNING", "300")))
+    c = (await p.check(request())).classes[0]
+    assert c.kind == "not_available"
+
+
+# --- RailRadar as a sparing fallback ------------------------------------------
+
+
+def fallback_service(
+    primary: Any, backup: Any, monthly: int = 400, daily: int = 20, **config: Any
+) -> SeatService:
+    store = MemoryStore()
+    slots = [
+        ProviderSlot(primary, Budget(store, primary.name, 500, now=lambda: NOW)),
+        ProviderSlot(
+            backup,
+            Budget(store, backup.name, monthly, "month", now=lambda: NOW, reserve=100),
+            fallback=True,
+            daily=Budget(store, backup.name, daily, "day", now=lambda: NOW),
+        ),
+    ]
+    return SeatService(slots, store, SeatConfig(retry_base_seconds=0, **config), now=lambda: NOW)
+
+
+async def test_fallback_is_never_used_by_automatic_checks() -> None:
+    primary = Scripted(ProviderUnavailable("feed not set up"), name="primary")
+    backup = Scripted("AVAILABLE-0002", name="railradar")
+    service = fallback_service(primary, backup)
+    results = await collect(service, [leg(days_ahead=d) for d in (3, 4, 5)])
+    assert {r.status for r in results.values()} == {"not_checked"}
+    assert backup.calls == 0
+    # The button does reach it.
+    result = await service.check(leg(days_ahead=3), "3A")
+    assert result.status == "checked" and result.provider == "railradar"
+    assert backup.calls == 1
+
+
+async def test_fallback_on_auto_can_be_turned_on() -> None:
+    primary = Scripted(ProviderUnavailable("feed not set up"), name="primary")
+    backup = Scripted("AVAILABLE-0002", name="railradar")
+    service = fallback_service(primary, backup, fallback_on_auto=True)
+    result = (await collect(service, [leg()]))[leg().key]
+    assert result.provider == "railradar"
+
+
+async def test_fallback_not_asked_when_primary_answers() -> None:
+    primary = Scripted("REGRET/WL", name="primary")
+    backup = Scripted("AVAILABLE-0002", name="railradar")
+    service = fallback_service(primary, backup)
+    result = await service.check(leg(), "3A")
+    assert result.provider == "primary" and result.classes[0].kind == "regret"
+    assert backup.calls == 0
+
+
+async def test_fallback_is_not_retried_and_its_answer_is_cached_longer() -> None:
+    primary = Scripted(ProviderError("no availability in the answer"), name="primary")
+    backup = Scripted(ProviderError("boom", retryable=True), "RAC 2", name="railradar")
+    service = fallback_service(primary, backup, retries=2)
+    first = await service.check(leg(days_ahead=1), "3A")
+    assert first.status == "error"
+    assert backup.calls == 1  # no retries on the fallback
+    second = await service.check(leg(days_ahead=1), "3A")
+    assert second.provider == "railradar" and backup.calls == 2
+    # Tomorrow's journey would normally be cached 3 minutes; a fallback
+    # answer stays at least 6 hours.
+    cache_key = f"{service._request(leg(days_ahead=1), '3A', primary).cache_key}:3A"
+    assert isinstance(service.store, MemoryStore)
+    expires = service.store._data[cache_key][1]
+    assert expires - time.monotonic() > 5 * 3600
+    third = await service.check(leg(days_ahead=1), "3A")
+    assert third.cached and backup.calls == 2
+
+
+async def test_fallback_daily_and_monthly_caps() -> None:
+    primary = Scripted(ProviderUnavailable("feed not set up"), name="primary")
+    backup = Scripted("AVAILABLE-0002", name="railradar")
+    service = fallback_service(primary, backup, monthly=400, daily=2)
+    statuses = [(await service.check(leg(days_ahead=d), "3A")).status for d in (3, 4, 5)]
+    assert statuses == ["checked", "checked", "budget_exhausted"]
+    assert backup.calls == 2
+    slot = service.slots[1]
+    assert await slot.budget.used() == 2  # the refused third call was given back
+    assert await slot.remaining() == 0
+
+
+async def test_fallback_keeps_a_margin_below_railradars_own_count() -> None:
+    store = MemoryStore()
+    budget = Budget(store, "railradar", 400, "month", now=lambda: NOW, reserve=100)
+    await budget.observe_remaining(150)  # RailRadar says 150 left on the plan
+    assert await budget.remaining() == 50  # we spend at most 50 more of them
+    await budget.observe_remaining(90)
+    assert await budget.remaining() == 0
+
+
+async def test_quota_header_and_429_stop_the_fallback_for_the_month() -> None:
+    primary = Scripted(ProviderUnavailable("feed not set up"), name="primary")
+    backup = Scripted(QuotaExceeded("railradar: HTTP 429"), name="railradar")
+    service = fallback_service(primary, backup)
+    assert (await service.check(leg(days_ahead=3), "3A")).status == "budget_exhausted"
+    assert (await service.check(leg(days_ahead=4), "3A")).status == "budget_exhausted"
+    assert backup.calls == 1
+
+
+async def test_feed_not_set_up_answer_from_indianrailapi() -> None:
+    # The real answer seen on 18 Dec 2026, with the key working.
+    body = {
+        "responseCode": "202",
+        "status": "PENDING_UPSTREAM",
+        "message": "Configure UpstreamRailServices:BaseUrl for live seat availability feed.",
+        "trainNo": "12951",
+        "from": "MMCT",
+        "to": "NDLS",
+        "classCode": "3A",
+        "quota": "GN",
+        "fare": None,
+        "availability": [],
+    }
+    p = IndianRailApiProvider(KEY, client=transport(lambda r: httpx.Response(200, json=body)))
+    with pytest.raises(ProviderUnavailable):
+        await p.check(request())
+
+
+async def test_unavailable_provider_is_paused_so_it_spends_one_request() -> None:
+    provider = Scripted(ProviderUnavailable("feed not set up"), name="primary")
+    service = service_with(provider)
+    results = await collect(service, [leg(days_ahead=3)])
+    assert results[leg(days_ahead=3).key].status == "error"
+    assert await service.auto_allowed() is False
+    more = await collect(service, [leg(days_ahead=d) for d in (4, 5, 6)])
+    assert {r.status for r in more.values()} == {"error"}
+    assert provider.calls == 1
+    assert await service.primary.budget.used() == 1
+    assert (await service.status())["providers"][0]["paused"] is True
+
+
+async def test_unavailable_primary_falls_back() -> None:
+    primary = Scripted(ProviderUnavailable("feed not set up"), name="primary")
+    backup = Scripted("AVAILABLE-0002", name="backup")
+    service = service_with(primary, backup)
+    result = (await collect(service, [leg()]))[leg().key]
+    assert result.provider == "backup" and result.status == "checked"

@@ -23,6 +23,8 @@ from railsahiyog_api.seats.providers import (
     RailRadarProvider,
     _redact,
 )
+from railsahiyog_api.seats.service import ProviderSlot
+from railsahiyog_api.seats.setup import make_store, railradar_budgets
 from railsahiyog_api.seats.types import SeatRequest
 
 
@@ -60,6 +62,18 @@ async def main(argv: list[str] | None = None) -> int:
     else:
         provider = RailRadarProvider(key, settings.railradar_base_url, client=client)
     req = SeatRequest(args.train, args.board, args.alight, args.date, (args.seat_class,))
+    # RailRadar's plan is small: this call counts against the same monthly and
+    # daily caps as the API (when the store keeps them, i.e. file or redis).
+    slot: ProviderSlot | None = None
+    if name == "railradar":
+        store = await make_store(settings)
+        monthly, daily = railradar_budgets(settings, store)
+        slot = ProviderSlot(provider, monthly, fallback=True, daily=daily)
+        if not await slot.take(1):
+            print("RailRadar budget used up for this month or today; not calling.")
+            await client.aclose()
+            await store.aclose()
+            return 3
     try:
         answer = await provider.check(req)
         status = 0
@@ -68,6 +82,11 @@ async def main(argv: list[str] | None = None) -> int:
         answer, status = None, 1
     finally:
         await client.aclose()
+    if slot is not None:
+        if answer is not None and answer.remaining is not None:
+            await slot.budget.observe_remaining(answer.remaining)
+        print(f"RailRadar budget left: {await slot.remaining()} (this month and today)")
+        await slot.budget.store.aclose()
     for text in raw:
         print("Raw answer:\n" + _redact(text, key)[:4000])
     if answer is not None:

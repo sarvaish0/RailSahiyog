@@ -5,6 +5,7 @@ Thumbs.db
 *.swp
 
 # Secrets and local env
+.seat-store.json*
 .env
 .env.*
 !.env.example
