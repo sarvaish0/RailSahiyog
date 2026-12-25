@@ -55,4 +55,4 @@ Each folder has its own README with more detail.
 
 ## Licence
 
-Not chosen yet; see [LICENSE](LICENSE). Timetable data sources and their terms are covered in DECISIONS.md R2-Q2.
+The code is MIT licensed; see [LICENSE](LICENSE). The timetable data and the seat provider's content are not covered by it. They keep their own terms; see [data/README.md](data/README.md) and DECISIONS.md R2-Q2. Contributions are described in [CONTRIBUTING.md](CONTRIBUTING.md).
